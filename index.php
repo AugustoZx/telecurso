@@ -111,6 +111,76 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
             font: 17px;
         }
 
+        /* ===== Dropdown ADMIN ===== */
+        .elem ul li.dropdown {
+            list-style: none;
+            position: relative;
+        }
+
+        .dropdown-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .dropdown-toggle .seta {
+            font-size: 11px;
+            transition: transform 0.2s ease;
+        }
+
+        .dropdown-toggle:hover {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle .seta {
+            transform: rotate(180deg);
+        }
+
+        .dropdown .dropdown-menu {
+            position: absolute;
+            top: calc(100% + 16px);
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
+            padding: 8px;
+            min-width: 200px;
+            display: none;
+            z-index: 1100;
+        }
+
+        .dropdown.aberto .dropdown-menu {
+            display: block;
+        }
+
+        .dropdown-menu li {
+            list-style: none;
+        }
+
+        .dropdown-menu li a {
+            display: block;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            color: #193e8f;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .dropdown-menu li a:hover {
+            background-color: #f2f5fc;
+            color: #ea3e44;
+        }
+
         .b_login {
             padding: 10px 30px;
             background-color: #193e8f;
@@ -145,6 +215,7 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
             align-items: center;
             justify-content: center;
             text-align: center;
+            scroll-margin-top: 110px;
             margin: 40px 0 10px;
         }
 
@@ -160,9 +231,14 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
             background-color: rgba(194, 193, 194, 0.133);
             border-radius: 12px;
             padding: 20px;
+            margin-bottom: 60px;
             opacity: 0;
             transform: translateY(50px);
             transition: all 0.8s ease;
+        }
+
+        .conteudo-curso:last-child {
+            margin-bottom: 0;
         }
 
         .conteudo-curso.animate {
@@ -456,8 +532,22 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
 
         <div class="elem">
             <ul>
-                <a href="index.php"><li>HOME</li></a>
-                <a href="curso.php"><li>CURSO</li></a>
+                <?php if ($logado): ?>
+                    <a href="dashboard.php"><li>MEU PAINEL</li></a>
+                    <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
+                        <li class="dropdown">
+                            <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
+                            <ul class="dropdown-menu">
+                                <li><a href="admin.php">Painel Admin</a></li>
+                                <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
+                            </ul>
+                        </li>
+                    <?php endif; ?>
+                    <a href="index.php"><li>INÍCIO</li></a>
+                <?php else: ?>
+                    <a href="index.php"><li>HOME</li></a>
+                    <a href="#cursos"><li>CURSO</li></a>
+                <?php endif; ?>
             </ul>
         </div>
 
@@ -469,7 +559,7 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
     </nav>
 
     <main>
-        <section class="aprendizado">
+        <section class="aprendizado" id="cursos">
             <h2>O que você vai aprender no curso?</h2>
         </section>
 
@@ -485,16 +575,6 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
 
         <section class="conteudo-curso invertido">
             <div class="imagem">
-                <img src="img/keyboard.png" alt="Conteúdo do curso 4">
-            </div>
-            <div class="texto">
-                <h3>Atalhos do Teclado</h3>
-                <p>Atalhos do teclado são combinações de teclas que permitem realizar ações rapidamente sem precisar usar o mouse. Eles são úteis para aumentar a produtividade e a eficiência na utilização de aplicativos e sistemas operacionais.</p>
-            </div>
-        </section>
-
-        <section class="conteudo-curso">
-            <div class="imagem">
                 <img src="img/microsoft-word.png" alt="Conteúdo do curso">
             </div>
             <div class="texto">
@@ -503,7 +583,7 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
             </div>
         </section>
 
-        <section class="conteudo-curso invertido">
+        <section class="conteudo-curso">
             <div class="imagem">
                 <img src="img/microsoft-exel.png" alt="Conteúdo do curso 2">
             </div>
@@ -578,6 +658,23 @@ $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
 
         window.addEventListener("scroll", handleNavScroll);
         handleNavScroll(); // executa uma vez ao carregar
+
+        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
+        document.querySelectorAll('.dropdown').forEach(function (dd) {
+            const toggle = dd.querySelector('.dropdown-toggle');
+            toggle.addEventListener('click', function (e) {
+                e.stopPropagation();
+                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
+                    if (outro !== dd) outro.classList.remove('aberto');
+                });
+                dd.classList.toggle('aberto');
+            });
+        });
+        document.addEventListener('click', function () {
+            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
+                dd.classList.remove('aberto');
+            });
+        });
 
         // ===== Animações ao entrar na viewport =====
         function isElementVisible(el) {

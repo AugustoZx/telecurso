@@ -72,10 +72,15 @@
 
     $curso = $CURSOS[$curso_id];
     $total = count($curso['aulas']);
-    if ($aula_num < 1)      $aula_num = 1;
-    if ($aula_num > $total) $aula_num = $total;
+    $sem_aulas = $total === 0;
 
-    $aula = $curso['aulas'][$aula_num - 1];
+    $aula = null;
+    if (!$sem_aulas) {
+        if ($aula_num < 1)      $aula_num = 1;
+        if ($aula_num > $total) $aula_num = $total;
+
+        $aula = $curso['aulas'][$aula_num - 1];
+    }
 
     // Descobre quais aulas deste curso o aluno já concluiu (para a lista lateral)
     $feitas = [];
@@ -192,6 +197,80 @@
 
         .elem ul a li:hover {
             color: #ea3e44;
+        }
+
+        /* ===== Dropdown ADMIN ===== */
+        .elem ul li.dropdown {
+            list-style: none;
+            position: relative;
+        }
+
+        .dropdown-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .dropdown-toggle .seta {
+            font-size: 11px;
+            transition: transform 0.2s ease;
+        }
+
+        .dropdown-toggle:hover {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle .seta {
+            transform: rotate(180deg);
+        }
+
+        .dropdown .dropdown-menu {
+            position: absolute;
+            top: calc(100% + 16px);
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
+            padding: 8px;
+            min-width: 200px;
+            display: none;
+            z-index: 1100;
+        }
+
+        .dropdown.aberto .dropdown-menu {
+            display: block;
+        }
+
+        .dropdown-menu li {
+            list-style: none;
+        }
+
+        .dropdown-menu li a {
+            display: block;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            color: #193e8f;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .dropdown-menu li a:hover {
+            background-color: #f2f5fc;
+            color: #ea3e44;
+        }
+
+        .dropdown-menu li a.ativo {
+            background-color: #eef4ff;
         }
 
         .b_login {
@@ -398,7 +477,16 @@
         </div>
         <div class="elem">
             <ul>
-                <a href="dashboard.php"><li>PAINEL</li></a>
+                <a href="dashboard.php"><li>MEU PAINEL</li></a>
+                <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
+                    <li class="dropdown">
+                        <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
+                        <ul class="dropdown-menu">
+                            <li><a href="admin.php">Painel Admin</a></li>
+                            <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
+                        </ul>
+                    </li>
+                <?php endif; ?>
                 <a href="index.php"><li>INÍCIO</li></a>
             </ul>
         </div>
@@ -431,46 +519,58 @@
             <p class="aula-breadcrumb">
                 <a href="dashboard.php">Painel</a> &rsaquo; <?= htmlspecialchars($curso['nome']) ?>
             </p>
-            <h1> <?= $aula_num ?>. <?= htmlspecialchars($aula['titulo']) ?></h1>
 
-            <div class="aula-texto">
-                <?php if ($aula['midia_tipo'] === 'imagem' && $aula['midia_arquivo']): ?>
-                    <img src="<?= htmlspecialchars($aula['midia_arquivo']) ?>" alt=""
-                         style="max-width:100%;border-radius:10px;margin-bottom:16px;">
-                <?php elseif ($aula['midia_tipo'] === 'video' && $aula['midia_arquivo']): ?>
-                    <video controls style="max-width:100%;border-radius:10px;margin-bottom:16px;">
-                        <source src="<?= htmlspecialchars($aula['midia_arquivo']) ?>">
-                    </video>
-                <?php endif; ?>
-                <?= $aula['conteudo'] // HTML sanitizado, vindo do painel admin (admin_cursos.php) ?>
-            </div>
-
-            <div class="aula-acoes">
-                <!-- Anterior -->
-                <?php if ($aula_num > 1): ?>
-                    <a class="btn-curso secundario"
-                       href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $aula_num - 1 ?>">
-                        &larr; Aula anterior
-                    </a>
-                <?php else: ?>
+            <?php if ($sem_aulas): ?>
+                <h1>Nenhuma aula encontrada para este módulo</h1>
+                <div class="aula-texto">
+                    <p>Ainda não há aulas cadastradas neste módulo. Volte em breve.</p>
+                </div>
+                <div class="aula-acoes">
                     <span></span>
-                <?php endif; ?>
+                    <a class="btn-curso" href="dashboard.php">Voltar ao painel</a>
+                </div>
+            <?php else: ?>
+                <h1> <?= $aula_num ?>. <?= htmlspecialchars($aula['titulo']) ?></h1>
 
-                <!-- Concluir e ir para a próxima -->
-                <form method="POST" action="curso.php">
-                    <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
-                    <input type="hidden" name="aula" value="<?= $aula_num ?>">
-                    <button type="submit" name="concluir" class="btn-curso">
-                        <?php if ($aula_num < $total): ?>
-                            <?= $aula_concluida ? 'Próxima aula →' : 'Concluir e continuar →' ?>
-                        <?php elseif (curso_tem_quiz($CURSOS, $curso_id)): ?>
-                            Ir para o quiz →
-                        <?php else: ?>
-                            <?= $aula_concluida ? 'Voltar ao painel' : 'Concluir curso' ?>
-                        <?php endif; ?>
-                    </button>
-                </form>
-            </div>
+                <div class="aula-texto">
+                    <?php if ($aula['midia_tipo'] === 'imagem' && $aula['midia_arquivo']): ?>
+                        <img src="<?= htmlspecialchars($aula['midia_arquivo']) ?>" alt=""
+                             style="max-width:100%;border-radius:10px;margin-bottom:16px;">
+                    <?php elseif ($aula['midia_tipo'] === 'video' && $aula['midia_arquivo']): ?>
+                        <video controls style="max-width:100%;border-radius:10px;margin-bottom:16px;">
+                            <source src="<?= htmlspecialchars($aula['midia_arquivo']) ?>">
+                        </video>
+                    <?php endif; ?>
+                    <?= $aula['conteudo'] // HTML sanitizado, vindo do painel admin (admin_cursos.php) ?>
+                </div>
+
+                <div class="aula-acoes">
+                    <!-- Anterior -->
+                    <?php if ($aula_num > 1): ?>
+                        <a class="btn-curso secundario"
+                           href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $aula_num - 1 ?>">
+                            &larr; Aula anterior
+                        </a>
+                    <?php else: ?>
+                        <span></span>
+                    <?php endif; ?>
+
+                    <!-- Concluir e ir para a próxima -->
+                    <form method="POST" action="curso.php">
+                        <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
+                        <input type="hidden" name="aula" value="<?= $aula_num ?>">
+                        <button type="submit" name="concluir" class="btn-curso">
+                            <?php if ($aula_num < $total): ?>
+                                <?= $aula_concluida ? 'Próxima aula →' : 'Concluir e continuar →' ?>
+                            <?php elseif (curso_tem_quiz($CURSOS, $curso_id)): ?>
+                                Ir para o quiz →
+                            <?php else: ?>
+                                <?= $aula_concluida ? 'Voltar ao painel' : 'Concluir curso' ?>
+                            <?php endif; ?>
+                        </button>
+                    </form>
+                </div>
+            <?php endif; ?>
         </article>
 
     </main>
@@ -497,6 +597,23 @@
         }
         window.addEventListener("scroll", handleNavScroll);
         handleNavScroll();
+
+        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
+        document.querySelectorAll('.dropdown').forEach(function (dd) {
+            const toggle = dd.querySelector('.dropdown-toggle');
+            toggle.addEventListener('click', function (e) {
+                e.stopPropagation();
+                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
+                    if (outro !== dd) outro.classList.remove('aberto');
+                });
+                dd.classList.toggle('aberto');
+            });
+        });
+        document.addEventListener('click', function () {
+            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
+                dd.classList.remove('aberto');
+            });
+        });
     </script>
 </body>
 </html>

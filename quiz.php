@@ -108,6 +108,33 @@
         .elem ul a { text-decoration: none; font-weight: bold; }
         .elem ul a li { list-style: none; transition: color 0.3s ease; }
         .elem ul a li:hover { color: #ea3e44; }
+
+        /* ===== Dropdown ADMIN ===== */
+        .elem ul li.dropdown { list-style: none; position: relative; }
+        .dropdown-toggle {
+            display: inline-flex; align-items: center; gap: 4px;
+            font-weight: bold; cursor: pointer; transition: color 0.3s ease;
+        }
+        .dropdown-toggle .seta { font-size: 11px; transition: transform 0.2s ease; }
+        .dropdown-toggle:hover { color: #ea3e44; }
+        .dropdown.aberto .dropdown-toggle { color: #ea3e44; }
+        .dropdown.aberto .dropdown-toggle .seta { transform: rotate(180deg); }
+        .dropdown .dropdown-menu {
+            position: absolute; top: calc(100% + 16px); left: 50%; transform: translateX(-50%);
+            background-color: #ffffff; border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
+            padding: 8px; min-width: 200px; display: none; z-index: 1100;
+        }
+        .dropdown.aberto .dropdown-menu { display: block; }
+        .dropdown-menu li { list-style: none; }
+        .dropdown-menu li a {
+            display: block; padding: 10px 14px; border-radius: 8px;
+            font-size: 14px; font-weight: bold; text-decoration: none; color: #193e8f;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        .dropdown-menu li a:hover { background-color: #f2f5fc; color: #ea3e44; }
+        .dropdown-menu li a.ativo { background-color: #eef4ff; }
+
         .b_login {
             padding: 10px 30px; background-color: #193e8f; font-size: 17px; border: none;
             border-radius: 25px; color: #eee; font-weight: bold; text-decoration: none;
@@ -182,7 +209,16 @@
         </div>
         <div class="elem">
             <ul>
-                <a href="dashboard.php"><li>PAINEL</li></a>
+                <a href="dashboard.php"><li>MEU PAINEL</li></a>
+                <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
+                    <li class="dropdown">
+                        <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
+                        <ul class="dropdown-menu">
+                            <li><a href="admin.php">Painel Admin</a></li>
+                            <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
+                        </ul>
+                    </li>
+                <?php endif; ?>
                 <a href="index.php"><li>INÍCIO</li></a>
             </ul>
         </div>
@@ -291,6 +327,23 @@
         }
         window.addEventListener("scroll", handleNavScroll);
         handleNavScroll();
+
+        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
+        document.querySelectorAll('.dropdown').forEach(function (dd) {
+            const toggle = dd.querySelector('.dropdown-toggle');
+            toggle.addEventListener('click', function (e) {
+                e.stopPropagation();
+                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
+                    if (outro !== dd) outro.classList.remove('aberto');
+                });
+                dd.classList.toggle('aberto');
+            });
+        });
+        document.addEventListener('click', function () {
+            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
+                dd.classList.remove('aberto');
+            });
+        });
     </script>
 </body>
 </html>

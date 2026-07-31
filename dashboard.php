@@ -198,6 +198,80 @@
             color: #ea3e44;
         }
 
+        /* ===== Dropdown ADMIN ===== */
+        .elem ul li.dropdown {
+            list-style: none;
+            position: relative;
+        }
+
+        .dropdown-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.3s ease;
+        }
+
+        .dropdown-toggle .seta {
+            font-size: 11px;
+            transition: transform 0.2s ease;
+        }
+
+        .dropdown-toggle:hover {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle {
+            color: #ea3e44;
+        }
+
+        .dropdown.aberto .dropdown-toggle .seta {
+            transform: rotate(180deg);
+        }
+
+        .dropdown .dropdown-menu {
+            position: absolute;
+            top: calc(100% + 16px);
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
+            padding: 8px;
+            min-width: 200px;
+            display: none;
+            z-index: 1100;
+        }
+
+        .dropdown.aberto .dropdown-menu {
+            display: block;
+        }
+
+        .dropdown-menu li {
+            list-style: none;
+        }
+
+        .dropdown-menu li a {
+            display: block;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            text-decoration: none;
+            color: #193e8f;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .dropdown-menu li a:hover {
+            background-color: #f2f5fc;
+            color: #ea3e44;
+        }
+
+        .dropdown-menu li a.ativo {
+            background-color: #eef4ff;
+        }
+
         .b_login {
             padding: 10px 30px;
             background-color: #193e8f;
@@ -902,6 +976,110 @@
                 padding: 32px 24px;
             }
         }
+
+        /* ===================== MODAL: BOAS-VINDAS AO CURSO ===================== */
+        /* Mesmo visual dos demais modais, porém com opção de fechar (não é obrigatório). */
+        .boasvindas-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            background-color: rgba(25, 62, 143, 0.35);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .boasvindas-overlay.aberto {
+            display: flex;
+        }
+
+        .boasvindas-card {
+            position: relative;
+            width: 100%;
+            max-width: 520px;
+            max-height: 85vh;
+            overflow-y: auto;
+            background-color: #ffffff;
+            border-radius: 20px;
+            padding: 44px 40px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+        }
+
+        .boasvindas-card .selo {
+            display: inline-block;
+            background: #eef4ff;
+            color: #193e8f;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            padding: 6px 12px;
+            border-radius: 9999px;
+            margin-bottom: 14px;
+        }
+
+        .boasvindas-card h2 {
+            font-size: 26px;
+            font-weight: 800;
+            color: #193e8f;
+            margin-bottom: 18px;
+            line-height: 1.3;
+        }
+
+        .boasvindas-card .boasvindas-texto p {
+            color: #444;
+            font-size: 15px;
+            line-height: 1.6;
+            margin-bottom: 14px;
+        }
+
+        .boasvindas-card .btn-fechar-x {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            width: 34px;
+            height: 34px;
+            border: none;
+            border-radius: 50%;
+            background: #f2f5fc;
+            color: #193e8f;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .boasvindas-card .btn-fechar-x:hover {
+            background: #e2e8f5;
+        }
+
+        .boasvindas-card .btn-trocar {
+            width: 100%;
+            padding: 15px;
+            margin-top: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #ffffff;
+            background-color: #193e8f;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: 'Roboto', sans-serif;
+            transition: background-color 0.4s ease;
+        }
+
+        .boasvindas-card .btn-trocar:hover {
+            background-color: #ea3e44;
+        }
+
+        @media (max-width: 480px) {
+            .boasvindas-card {
+                padding: 32px 24px;
+            }
+        }
     </style>
 </head>
 <body class="no-select">
@@ -914,7 +1092,13 @@
             <ul>
                 <a href="dashboard.php"><li>MEU PAINEL</li></a>
                 <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
-                    <a href="admin.php"><li>ADMIN</li></a>
+                    <li class="dropdown">
+                        <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
+                        <ul class="dropdown-menu">
+                            <li><a href="admin.php">Painel Admin</a></li>
+                            <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
+                        </ul>
+                    </li>
                 <?php endif; ?>
                 <a href="index.php"><li>INÍCIO</li></a>
             </ul>
@@ -928,12 +1112,6 @@
             <h1>Olá, <?= htmlspecialchars($aluno_nome) ?>!</h1>
             <p><?= htmlspecialchars($frase_do_dia) ?></p>
         </header>
-
-        <?php if ($senha_trocada_ok): ?>
-            <div class="aviso-bloqueio" role="status" style="background:#e3f6e9; border-color:#a9dfc0; color:#1f7a44;">
-                ✅ Senha alterada com sucesso!
-            </div>
-        <?php endif; ?>
 
         <!-- Aviso de curso bloqueado -->
         <?php if (isset($_GET['bloqueado']) && isset($CURSOS[$_GET['bloqueado']])):
@@ -1067,6 +1245,24 @@
         </div>
     </div>
 
+    <!-- ===== MODAL: BOAS-VINDAS AO CURSO (exibido após trocar a senha pela 1ª vez) ===== -->
+    <div class="boasvindas-overlay <?= $senha_trocada_ok ? 'aberto' : '' ?>" id="boasVindasOverlay">
+        <div class="boasvindas-card" role="dialog" aria-modal="true" aria-labelledby="tituloBoasVindas">
+            <button type="button" class="btn-fechar-x" id="fecharBoasVindas" aria-label="Fechar">&times;</button>
+            <span class="selo">Senha alterada com sucesso</span>
+            <h2 id="tituloBoasVindas">Bem-vindo ao Curso de Informática Básica</h2>
+
+            <div class="boasvindas-texto">
+                <p>Neste curso, você aprenderá a utilizar o computador de forma simples, prática e segura.</p>
+                <p>Durante as aulas, conheceremos os principais recursos do Windows, aprenderemos a utilizar o teclado e o mouse e realizaremos atividades nos programas Microsoft Word e Microsoft Excel.</p>
+                <p>As aulas serão apresentadas com explicações passo a passo, imagens e exercícios práticos. Não é necessário ter experiência anterior com computadores.</p>
+                <p>Ao final do curso, você estará preparado para criar e organizar pastas, utilizar recursos básicos da internet, elaborar documentos no Word e criar planilhas simples no Excel.</p>
+            </div>
+
+            <button type="button" class="btn-trocar" id="comecarBoasVindas">Vamos começar!</button>
+        </div>
+    </div>
+
     <script>
         // Bloqueios (menu de contexto e F12)
         document.addEventListener('contextmenu', function (e) {
@@ -1090,11 +1286,50 @@
         window.addEventListener("scroll", handleNavScroll);
         handleNavScroll();
 
+        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
+        document.querySelectorAll('.dropdown').forEach(function (dd) {
+            const toggle = dd.querySelector('.dropdown-toggle');
+            toggle.addEventListener('click', function (e) {
+                e.stopPropagation();
+                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
+                    if (outro !== dd) outro.classList.remove('aberto');
+                });
+                dd.classList.toggle('aberto');
+            });
+        });
+        document.addEventListener('click', function () {
+            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
+                dd.classList.remove('aberto');
+            });
+        });
+
         // ===== Modal obrigatório de troca de senha =====
         // Sem botão de fechar, sem clique fora e sem ESC: o aluno precisa trocar a senha.
         if (document.getElementById('senhaOverlay').classList.contains('aberto')) {
             document.body.style.overflow = 'hidden';
         }
+
+        // ===== Modal de boas-vindas (exibido após trocar a senha) =====
+        // Este pode ser fechado pelo aluno: botão X, botão "Vamos começar!",
+        // clique fora do card ou tecla ESC.
+        const boasVindasOverlay = document.getElementById('boasVindasOverlay');
+        function fecharBoasVindas() {
+            boasVindasOverlay.classList.remove('aberto');
+            document.body.style.overflow = '';
+        }
+        if (boasVindasOverlay.classList.contains('aberto')) {
+            document.body.style.overflow = 'hidden';
+        }
+        document.getElementById('fecharBoasVindas').addEventListener('click', fecharBoasVindas);
+        document.getElementById('comecarBoasVindas').addEventListener('click', fecharBoasVindas);
+        boasVindasOverlay.addEventListener('click', function (e) {
+            if (e.target === boasVindasOverlay) fecharBoasVindas();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && boasVindasOverlay.classList.contains('aberto')) {
+                fecharBoasVindas();
+            }
+        });
     </script>
 </body>
 </html>
