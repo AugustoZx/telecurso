@@ -746,7 +746,7 @@
                 <h1>Gerenciar Conteúdo</h1>
                 <p>Crie e organize os cursos, aulas e perguntas de quiz da plataforma.</p>
             </div>
-            <button type="button" class="btn-cadastrar" onclick="abrirModal('modalCriarCurso')">Novo curso</button>
+            <button type="button" class="btn-cadastrar" onclick="abrirModal('modalCriarCurso')">Novo Módulo</button>
         </header>
 
         <section class="tabela-wrap">
@@ -757,7 +757,7 @@
                 <thead>
                     <tr>
                         <th>Ordem</th>
-                        <th>Curso</th>
+                        <th>Módulo</th>
                         <th class="col-centro">Aulas</th>
                         <th class="col-centro">Quiz</th>
                         <th class="col-centro">Status</th>
