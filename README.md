@@ -20,6 +20,7 @@ O projeto ainda está em desenvolvimento e as próximas atualizações serão vo
 - [ ] Auto exclusão do usuário ao ficar muito tempo sem logar
 - [ ] Painel para montar e organizar aulas
 
+<!--
 ## 💻 Pré-requisitos
 
 Antes de começar, verifique se você atendeu aos seguintes requisitos:
