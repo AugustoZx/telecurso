@@ -55,23 +55,9 @@
     $frase_do_dia = $FRASES_MOTIVACIONAIS[array_rand($FRASES_MOTIVACIONAIS)];
 
     /* -------- Busca o progresso do aluno no banco --------
-       Retorna, por curso: quantas aulas concluiu e qual foi a última. */
-    $progresso = []; // curso_id => ['concluidas' => n, 'ultima_aula' => n, 'ultimo_acesso' => data]
-
-    $sql = "SELECT curso_id,
-                   COUNT(*)        AS concluidas,
-                   MAX(aula_num)   AS ultima_aula,
-                   MAX(data)       AS ultimo_acesso
-            FROM aulas_concluidas
-            WHERE aluno_id = ?
-            GROUP BY curso_id";
-    $stmt = $conexao->prepare($sql);
-    $stmt->bind_param("i", $aluno_id);
-    $stmt->execute();
-    $res = $stmt->get_result();
-    while ($linha = $res->fetch_assoc()) {
-        $progresso[$linha['curso_id']] = $linha;
-    }
+       Usa a mesma função de curso.php/quiz.php (cursos.php), que traz também
+       a melhor nota do quiz — necessária para o desbloqueio do próximo módulo. */
+    $progresso = buscar_progresso($conexao, $aluno_id);
 
     /* -------- Descobre "continuar de onde parou" --------
        Pega o curso com atividade mais recente que ainda não terminou. */
@@ -80,7 +66,8 @@
     foreach ($progresso as $curso_id => $p) {
         if (!isset($CURSOS[$curso_id])) continue;
         $total = total_aulas($CURSOS, $curso_id);
-        if ($p['concluidas'] >= $total) continue; // já concluiu esse curso
+        if ($p['ultimo_acesso'] === null) continue; // só fez quiz, sem registro de aula
+        if ($p['concluidas'] >= $total) continue; // já concluiu as aulas desse curso
 
         if ($p['ultimo_acesso'] > $mais_recente) {
             $mais_recente = $p['ultimo_acesso'];
@@ -1152,7 +1139,9 @@
                     $percentual  = $total > 0 ? round(($concluidas / $total) * 100) : 0;
                     $ultima      = isset($progresso[$curso_id]) ? (int)$progresso[$curso_id]['ultima_aula'] : 0;
                     $proxima     = min($ultima + 1, $total);
-                    $terminou    = $concluidas >= $total && $total > 0;
+                    $aulas_ok    = $concluidas >= $total && $total > 0;
+                    $terminou    = curso_concluido($CURSOS, $curso_id, $progresso); // aulas + quiz aprovado
+                    $falta_quiz  = $aulas_ok && !$terminou; // aulas feitas, quiz pendente
                     $liberado    = curso_liberado($CURSOS, $curso_id, $progresso);
                     $requisito   = curso_anterior_nome($CURSOS, $curso_id);
                 ?>
@@ -1193,6 +1182,11 @@
                                     <a class="btn-curso concluido"
                                        href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=1">
                                         Concluído — revisar
+                                    </a>
+                                <?php elseif ($falta_quiz): ?>
+                                    <a class="btn-curso"
+                                       href="quiz.php?curso=<?= urlencode($curso_id) ?>">
+                                        Fazer o quiz →
                                     </a>
                                 <?php elseif ($concluidas > 0): ?>
                                     <a class="btn-curso"
