@@ -28,18 +28,18 @@
        como "certifica_conclusao" no painel admin_cursos.php (não é mais
        fixo em 'excel').
     ================================================================== */
+    $CURSO_NOME    = 'Informática Básica'; // nome do curso impresso (o curso inteiro, não o módulo que libera o certificado)
     $CARGA_HORARIA = '30 horas'; // carga horária impressa
     $DIR_CERT      = __DIR__ . '/certificados'; // pasta onde os PDFs ficam salvos
     $MODELO        = __DIR__ . '/img/certificado_modelo.png'; // fundo do certificado
 
-    $res = $conexao->query("SELECT slug, nome FROM cursos WHERE certifica_conclusao = 1 AND ativo = 1 LIMIT 1");
+    $res = $conexao->query("SELECT slug FROM cursos WHERE certifica_conclusao = 1 AND ativo = 1 LIMIT 1");
     $curso_cert = $res->fetch_assoc();
     if (!$curso_cert) {
         header('Location: admin.php?cert=erro');
         exit;
     }
-    $CURSO_ID   = $curso_cert['slug'];
-    $CURSO_NOME = $curso_cert['nome'];
+    $CURSO_ID = $curso_cert['slug'];
 
     $aluno_id = isset($_GET['aluno_id']) ? (int)$_GET['aluno_id'] : 0;
     if ($aluno_id <= 0) {
@@ -105,8 +105,8 @@
         exit;
     }
 
-    /* -------- Gera um código único para o certificado -------- */
-    $codigo = 'CERTIFICADO-CONCLUSAO' . str_pad((string)$aluno_id, 4, '0', STR_PAD_LEFT) . '-' . date('Ymd', $data_conclusao);
+    /* -------- Gera um código único para o certificado (a coluna codigo aceita até 30 caracteres) -------- */
+    $codigo = 'CERT-' . str_pad((string)$aluno_id, 4, '0', STR_PAD_LEFT) . '-' . date('Ymd', $data_conclusao);
     // Garante unicidade (coluna codigo é UNIQUE)
     $sufixo = 1;
     $codigo_base = $codigo;
