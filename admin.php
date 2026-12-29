@@ -20,6 +20,16 @@
 
     $CURSOS = buscar_cursos_ativos($conexao);
 
+    /* -------- Limpeza automática de contas inativas (mais de 30 dias) --------
+       A hospedagem gratuita não tem agendador (cron), então a verificação roda
+       quando o administrador abre este painel. Administradores nunca são
+       removidos. A exclusão é permanente e leva junto o progresso, os
+       certificados e os resultados de quiz do aluno (libera espaço no banco). */
+    $removidos_inativos = 0;
+    if ($conexao->query("DELETE FROM alunos WHERE adm = 0 AND ultimo_login < (NOW() - INTERVAL 30 DAY)")) {
+        $removidos_inativos = $conexao->affected_rows;
+    }
+
     /* -------- Validação matemática do CPF (dígitos verificadores) -------- */
     function cpf_valido($cpf) {
         $cpf = preg_replace('/\D/', '', $cpf); // mantém só números
@@ -294,14 +304,14 @@
 
     /* -------- Busca todos os alunos (com filtro opcional) -------- */
     if ($busca !== '') {
-        $sql = "SELECT id, nome, user, cpf, data_nasc, adm FROM alunos
+        $sql = "SELECT id, nome, user, cpf, data_nasc, adm, ultimo_login FROM alunos
                 WHERE nome LIKE ? OR user LIKE ?
                 ORDER BY nome ASC";
         $stmt = $conexao->prepare($sql);
         $curinga = '%' . $busca . '%';
         $stmt->bind_param("ss", $curinga, $curinga);
     } else {
-        $sql = "SELECT id, nome, user, cpf, data_nasc, adm FROM alunos ORDER BY nome ASC";
+        $sql = "SELECT id, nome, user, cpf, data_nasc, adm, ultimo_login FROM alunos ORDER BY nome ASC";
         $stmt = $conexao->prepare($sql);
     }
     $stmt->execute();
@@ -460,6 +470,10 @@
         .btn-copiar-dados:hover { background-color: var(--vermelho); }
         .btn-copiar-dados.copiado { background-color: var(--verde); }
 
+        .ult-acesso { display: block; color: var(--texto-2); font-size: 14px; margin-top: 3px; }
+        .ult-acesso.alerta { color: #b4690e; font-weight: 600; }
+        .aviso-inativos { margin-bottom: 20px; padding: 13px 18px; border-radius: var(--raio-p); background-color: #fff6e9; border: 1px solid #f0d9b5; color: #8a5a12; font-size: 16px; line-height: 1.45; }
+
         /* Em telas menores cada aluno vira um cartão, sem rolagem lateral */
         @media (max-width: 1180px) {
             .tabela-wrap { background: none; }
@@ -540,6 +554,12 @@
         </section>
 
         <!-- Resultado da última ação (erros do cadastro aparecem dentro da janela de cadastro) -->
+        <?php if ($removidos_inativos > 0): ?>
+            <p class="aviso-inativos" role="status">
+                <?= $removidos_inativos ?> <?= $removidos_inativos === 1 ? 'conta inativa' : 'contas inativas' ?> há mais de 30 dias <?= $removidos_inativos === 1 ? 'foi removida' : 'foram removidas' ?> automaticamente para liberar espaço no banco.
+            </p>
+        <?php endif; ?>
+
         <?php if ($cadastro_msg !== '' && !$abrir_modal): ?>
             <p class="msg-feedback <?= $cadastro_erro ? 'erro' : 'ok' ?>" role="status"><?= htmlspecialchars($cadastro_msg) ?></p>
         <?php endif; ?>
@@ -625,6 +645,14 @@
                                 <?php if ((int)$aluno['adm'] === 1): ?>
                                     <span class="etiqueta">Admin</span>
                                 <?php endif; ?>
+                                <?php
+                                    $dias_inativo = (int) floor((time() - strtotime($aluno['ultimo_login'])) / 86400);
+                                    $perto_remocao = $dias_inativo >= 25 && (int)$aluno['adm'] !== 1;
+                                ?>
+                                <span class="ult-acesso <?= $perto_remocao ? 'alerta' : '' ?>">
+                                    Último acesso: <?= date('d/m/Y', strtotime($aluno['ultimo_login'])) ?>
+                                    (<?= $dias_inativo === 0 ? 'hoje' : 'há ' . $dias_inativo . ($dias_inativo === 1 ? ' dia' : ' dias') ?>)
+                                </span>
                                 </div>
                                 </div>
                             </td>

@@ -52,6 +52,12 @@
                 $_SESSION['adm']          = $aluno['adm'];
                 $_SESSION['trocar_senha'] = (int)$aluno['trocar_senha'];
 
+                // Registra a data/hora deste login (usado no painel do admin e na
+                // limpeza automática de contas inativas há mais de 30 dias).
+                $up = $conexao->prepare("UPDATE alunos SET ultimo_login = NOW() WHERE id = ?");
+                $up->bind_param("i", $aluno['id']);
+                $up->execute();
+
                 header('Location: dashboard.php');
                 exit;
             }

@@ -94,7 +94,7 @@ O arquivo `sql/reset_db` apaga **todos** os dados, inclusive alunos e aulas. Use
 - [x] Progresso do curso
 - [x] Emissão de certificado
 - [x] Painel para montar e organizar aulas
-- [ ] Exclusão automática de usuários que ficam muito tempo sem entrar
+- [x] Exclusão automática de usuários inativos há mais de 30 dias
 
 ## Autor
 
