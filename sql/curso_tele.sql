@@ -1,202 +1,40 @@
--- ATENÇÃO
--- NÃO SE ESQUEÇA DE CRIAR O BANCO DE DADOS ANTES DE IMPORTAR ESTE ARQUIVO SQL, POIS ELE NÃO CRIA O BANCO DE DADOS AUTOMATICAMENTE.
--- DB APENAS COM 1 USUÁRIO ADMINISTRADOR PARA TESTES (USUÁRIO = adm_teste / SENHA = 123, SERÁ NECESSÁRIO ALTERAR SENHA APÓS PRIMEIRO LOGIN)
--- ESTE ARQUIVO JÁ INCLUI O SCHEMA COMPLETO: alunos/aulas_concluidas/certificados/quiz_resultados (progresso e contas)
--- E cursos/aulas/quiz_perguntas/quiz_opcoes (conteúdo editável pelo painel admin_cursos.php). Uma importação só é suficiente.
--- Inclui as 2 aulas já cadastradas do módulo "Informática Básica" (Conhecendo o computador / Como ligar e desligar o computador).
-
--- phpMyAdmin SQL Dump
--- version 5.2.1
--- https://www.phpmyadmin.net/
+-- ============================================================
+--  BANCO DE DADOS DO CURSO TELECENTRO — ARQUIVO MESTRE
+-- ------------------------------------------------------------
+--  Importe ESTE único arquivo no phpMyAdmin para montar o
+--  banco do zero. Crie um banco vazio antes e selecione-o.
 --
--- Host: 127.0.0.1
--- Tempo de geração: 31/07/2026
--- Versão do servidor: 10.4.32-MariaDB
--- Versão do PHP: 8.2.12
+--  Inclui o schema completo (todas as tabelas), TODO o conteúdo
+--  dos cursos (módulos, aulas e quizzes) e um administrador
+--  inicial para o primeiro acesso:
+--        usuário: adm_teste     senha: 123
+--        (o sistema obriga a trocar a senha no 1º login)
+--
+--  NÃO contém dados de alunos.
+--
+--  ATENÇÃO: importar num banco que JÁ TEM dados apaga as tabelas
+--  e recria tudo. Use somente em um banco vazio/novo.
+-- ============================================================
 
-SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-START TRANSACTION;
-SET time_zone = "+00:00";
+SET FOREIGN_KEY_CHECKS = 0;
+SET SQL_MODE = 'NO_AUTO_VALUE_ON_ZERO';
+SET NAMES utf8mb4;
 
+-- ---------- ESTRUTURA DAS TABELAS ----------
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 /*!40101 SET NAMES utf8mb4 */;
-
---
--- Banco de dados: `curso_tele`
---
-
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `alunos`
---
-
-CREATE TABLE `alunos` (
-  `id` int(11) NOT NULL,
-  `user` varchar(25) NOT NULL,
-  `pass` varchar(255) NOT NULL,
-  `trocar_senha` tinyint(1) NOT NULL DEFAULT 1,
-  `nome` varchar(164) NOT NULL,
-  `cpf` varchar(15) NOT NULL,
-  `data_nasc` date NOT NULL,
-  `adm` tinyint(1) NOT NULL DEFAULT 0,
-  `aula` int(11) NOT NULL DEFAULT 1
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Despejando dados para a tabela `alunos`
---
-
-INSERT INTO `alunos` (`id`, `user`, `pass`, `trocar_senha`, `nome`, `cpf`, `data_nasc`, `adm`, `aula`) VALUES
-(1, 'adm_teste', '123', 1, 'DB Teste', '000.000.000.00', '2000-01-01', 1, 1);
-
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `aulas_concluidas`
---
-
-CREATE TABLE `aulas_concluidas` (
-  `id` int(11) NOT NULL,
-  `aluno_id` int(11) NOT NULL,
-  `curso_id` varchar(50) NOT NULL,
-  `aula_num` int(11) NOT NULL,
-  `data` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `certificados`
---
-
-CREATE TABLE `certificados` (
-  `id` int(11) NOT NULL,
-  `codigo` varchar(30) NOT NULL,
-  `aluno_id` int(11) NOT NULL,
-  `curso_id` varchar(50) NOT NULL,
-  `data_emissao` datetime DEFAULT current_timestamp(),
-  `arquivo` varchar(255) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `quiz_resultados`
---
-
-CREATE TABLE `quiz_resultados` (
-  `id` int(11) NOT NULL,
-  `aluno_id` int(11) NOT NULL,
-  `curso_id` varchar(50) NOT NULL,
-  `acertos` int(11) NOT NULL,
-  `total` int(11) NOT NULL,
-  `percentual` decimal(5,2) NOT NULL,
-  `aprovado` tinyint(1) NOT NULL DEFAULT 0,
-  `data` timestamp NOT NULL DEFAULT current_timestamp()
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Índices para tabelas despejadas
---
-
---
--- Índices de tabela `alunos`
---
-ALTER TABLE `alunos`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `user` (`user`),
-  ADD UNIQUE KEY `cpf` (`cpf`);
-
---
--- Índices de tabela `aulas_concluidas`
---
-ALTER TABLE `aulas_concluidas`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `uniq_aluno_curso_aula` (`aluno_id`,`curso_id`,`aula_num`);
-
---
--- Índices de tabela `certificados`
---
-ALTER TABLE `certificados`
-  ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `codigo` (`codigo`),
-  ADD KEY `aluno_id` (`aluno_id`);
-
---
--- Índices de tabela `quiz_resultados`
---
-ALTER TABLE `quiz_resultados`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `aluno_curso` (`aluno_id`,`curso_id`);
-
---
--- AUTO_INCREMENT para tabelas despejadas
---
-
---
--- AUTO_INCREMENT de tabela `alunos`
---
-ALTER TABLE `alunos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
-
---
--- AUTO_INCREMENT de tabela `aulas_concluidas`
---
-ALTER TABLE `aulas_concluidas`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT de tabela `certificados`
---
-ALTER TABLE `certificados`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT de tabela `quiz_resultados`
---
-ALTER TABLE `quiz_resultados`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- Restrições para tabelas despejadas
---
-
---
--- Restrições para tabelas `aulas_concluidas`
---
-ALTER TABLE `aulas_concluidas`
-  ADD CONSTRAINT `fk_aluno` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE;
-
---
--- Restrições para tabelas `certificados`
---
-ALTER TABLE `certificados`
-  ADD CONSTRAINT `certificados_ibfk_1` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE;
-
---
--- Restrições para tabelas `quiz_resultados`
---
-ALTER TABLE `quiz_resultados`
-  ADD CONSTRAINT `fk_quiz_aluno` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE;
-COMMIT;
-
--- --------------------------------------------------------
--- ============================================================
--- Schema v2: cursos/aulas/quiz editáveis pelo painel admin_cursos.php
--- ------------------------------------------------------------
--- Tabelas ADITIVAS: não alteram alunos, aulas_concluidas,
--- certificados nem quiz_resultados (definidas acima).
---
--- cursos.slug guarda o MESMO valor usado como curso_id em
--- aulas_concluidas/certificados/quiz_resultados (ex.: 'informatica',
--- 'word', 'excel'), para que o progresso dos alunos continue
--- batendo sem precisar migrar essas tabelas.
--- ============================================================
-
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+DROP TABLE IF EXISTS `cursos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `cursos` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `slug` varchar(50) NOT NULL,
@@ -210,21 +48,11 @@ CREATE TABLE `cursos` (
   `criado_em` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_slug` (`slug`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Despejando dados para a tabela `cursos`
--- (os 3 módulos da trilha; as aulas de cada um são cadastradas pelo
--- painel admin_cursos.php)
---
-
-INSERT INTO `cursos` (`id`, `slug`, `nome`, `descricao`, `imagem`, `ordem`, `nota_minima_quiz`, `certifica_conclusao`, `ativo`) VALUES
-(1, 'informatica', 'Informática Básica', 'Conhecimentos fundamentais sobre o uso de computadores: navegação na internet, uso de programas e conceitos básicos de segurança.', 'img/computer.png', 1, 70, 0, 1),
-(2, 'word', 'Microsoft Word', 'Editor de texto para criar, editar e formatar documentos de forma fácil e eficiente.', 'img/microsoft-word.png', 2, 70, 0, 1),
-(3, 'excel', 'Microsoft Excel', 'Planilha eletrônica para organizar, calcular e analisar dados com tabelas, gráficos e fórmulas.', 'img/microsoft-exel.png', 3, 70, 1, 1);
-
-ALTER TABLE `cursos` AUTO_INCREMENT = 4;
-
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `aulas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `aulas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `curso_id` int(11) NOT NULL,
@@ -238,19 +66,11 @@ CREATE TABLE `aulas` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_curso_ordem` (`curso_id`,`ordem`),
   CONSTRAINT `fk_aula_curso` FOREIGN KEY (`curso_id`) REFERENCES `cursos` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
---
--- Despejando dados para a tabela `aulas`
--- (as 2 aulas já cadastradas do módulo "Informática Básica")
---
-
-INSERT INTO `aulas` (`id`, `curso_id`, `ordem`, `titulo`, `conteudo`, `midia_tipo`, `midia_arquivo`, `criado_em`, `atualizado_em`) VALUES
-(1, 1, 1, 'Conhecendo o computador', '<h2>Objetivo</h2><p>Conhecer os principais equipamentos utilizados em um computador.</p><p><br></p><h2>Principais componentes do computador</h2><p><img src=\"uploads/aulas/226b0a795dbae7121f2d67be30cd5a19.png\"></p><h3>Monitor</h3><p>O monitor é a tela do computador. Nele podemos visualizar textos, imagens, vídeos, programas e todas as atividades realizadas no computador.</p><h3>Gabinete</h3><p>O gabinete é a estrutura que guarda os principais componentes responsáveis pelo funcionamento do computador. É nele que geralmente encontramos o botão de ligar e algumas entradas para conectar equipamentos.</p><h3>Teclado</h3><p>O teclado é utilizado para digitar letras, números, símbolos e comandos. Ele possui teclas importantes, como Enter, Espaço, Shift e Backspace.</p><h3>Mouse</h3><p>O mouse permite movimentar o ponteiro na tela. Com ele, podemos clicar, selecionar, abrir programas, arrastar objetos e utilizar diferentes funções do computador.</p><h3>Impressora</h3><p>A impressora é utilizada para passar informações do computador para o papel. Com ela, podemos imprimir textos, documentos, imagens e outros materiais.</p><h3>Entrada USB</h3><p>A entrada USB é utilizada para conectar diferentes dispositivos ao computador, como pendrives, teclados, mouses, celulares e impressoras.</p><h3>Pendrive</h3><p>O pendrive é um pequeno dispositivo utilizado para armazenar e transportar arquivos, como documentos, imagens, vídeos e músicas. Ele é conectado ao computador por meio de uma entrada USB.</p><h3>Notebook</h3><p>O notebook é um computador portátil. Ele reúne tela, teclado, mouse sensível ao toque e componentes internos em um único equipamento. Também pode funcionar com bateria.</p>', 'nenhuma', NULL, '2026-07-31 14:52:04', '2026-07-31 16:41:04'),
-(2, 1, 2, 'Como ligar e desligar o computador', '<h2>Objetivo</h2><p>Aprender a ligar e desligar o computador corretamente.</p><p><br></p><h2>Botão de ligar</h2><p>O botão de ligar é utilizado para iniciar o computador.</p><p>Geralmente, ele possui o símbolo de um círculo com um pequeno traço na parte superior.</p><p>Nos computadores de mesa, esse botão costuma ficar na parte da frente do gabinete. Nos notebooks, ele pode ficar próximo ao teclado ou na lateral do aparelho.</p><p>Para ligar o computador, pressione o botão apenas uma vez e aguarde o sistema iniciar.</p><blockquote><strong>Importante:</strong> não é necessário apertar o botão várias vezes.</blockquote><p><br></p><h2>Tela de login</h2><p>Após o computador iniciar, aparecerá a tela de login.</p><p><img src=\"uploads/aulas/17550ce9d9b0681e966684237e98d0cb.png\"></p><p>Essa tela permite que o usuário acesse o computador utilizando sua conta.</p><p>Dependendo da configuração, poderá ser necessário informar:</p><ol><li data-list=\"bullet\">Nome de usuário;</li><li data-list=\"bullet\">Senha;</li><li data-list=\"bullet\">Código PIN.</li></ol><p>Depois de digitar a senha ou o PIN, pressione a tecla <strong>Enter</strong> ou clique no botão indicado na tela.</p><p>Em alguns computadores, não é necessário usar senha. Nesse caso, basta clicar no nome do usuário ou aguardar a abertura da área de trabalho.</p><p><br></p><h2>Botão Iniciar</h2><p>O botão Iniciar fica localizado na barra de tarefas, normalmente na parte inferior da tela.</p><p><img src=\"uploads/aulas/9ea077db1d2b85d2e6450d7553b619ba.jpg\"></p><p>Ele é representado pelo símbolo do Windows.</p><p>Por meio do botão Iniciar, é possível:</p><ol><li data-list=\"bullet\">Abrir programas;</li><li data-list=\"bullet\">Pesquisar arquivos;</li><li data-list=\"bullet\">Acessar configurações;</li><li data-list=\"bullet\">Reiniciar o computador;</li><li data-list=\"bullet\">Desligar o computador.</li></ol><p>Para abrir o menu, clique uma vez no botão Iniciar.</p><p><br></p><h2>Opção Desligar</h2><p>A opção Desligar encerra os programas e desliga completamente o computador.</p><p>Antes de desligar, salve os arquivos que estiver utilizando para evitar a perda de informações.</p><h3>Passo a passo</h3><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.<img src=\"uploads/aulas/a70f362718b6fe78e7e54d48c16e9dd9.jpg\"></li><li data-list=\"ordered\">Clique no símbolo de energia.<img src=\"uploads/aulas/2e40c7b80bc3dc416accf652c9a4d2b7.jpg\"></li><li data-list=\"ordered\">Clique em <strong>Desligar</strong>.<img src=\"uploads/aulas/a8f13984650a26feaa101fa417a70678.jpg\"></li><li data-list=\"ordered\">Aguarde até que a tela e o computador sejam desligados completamente.</li></ol><blockquote><strong>Atenção:</strong> não retire o computador da tomada enquanto ele estiver ligado.</blockquote><p><br></p><h2>Opção Reiniciar</h2><p>A opção Reiniciar desliga e liga o computador automaticamente.</p><p>Ela pode ser utilizada quando:</p><ol><li data-list=\"bullet\">O computador estiver muito lento;</li><li data-list=\"bullet\">Um programa não estiver funcionando corretamente;</li><li data-list=\"bullet\">Uma atualização solicitar a reinicialização;</li><li data-list=\"bullet\">For necessário corrigir algum problema simples.</li></ol><h3>Passo a passo</h3><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.<img src=\"uploads/aulas/f4075495a9d78dbd8cd12420dd1900d6.jpg\"></li><li data-list=\"ordered\">Clique no símbolo de energia.<img src=\"uploads/aulas/9bab7bda6f2df400118b46a087059fab.jpg\"></li><li data-list=\"ordered\">Clique em <strong>Reiniciar</strong>.<img src=\"uploads/aulas/18afc73c759246e2458daf93513dd69e.jpg\"></li><li data-list=\"ordered\">Aguarde o computador desligar e iniciar novamente.</li></ol><p>Durante a reinicialização, não pressione o botão de ligar e não retire o computador da tomada.</p>', 'nenhuma', NULL, '2026-07-31 15:55:47', '2026-07-31 16:43:28');
-
-ALTER TABLE `aulas` AUTO_INCREMENT = 3;
-
+) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `quiz_perguntas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `quiz_perguntas` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `curso_id` int(11) NOT NULL,
@@ -258,9 +78,13 @@ CREATE TABLE `quiz_perguntas` (
   `ordem` int(11) NOT NULL DEFAULT 0,
   `criado_em` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
+  KEY `fk_pergunta_curso` (`curso_id`),
   CONSTRAINT `fk_pergunta_curso` FOREIGN KEY (`curso_id`) REFERENCES `cursos` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
+) ENGINE=InnoDB AUTO_INCREMENT=31 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `quiz_opcoes`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
 CREATE TABLE `quiz_opcoes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `pergunta_id` int(11) NOT NULL,
@@ -268,9 +92,150 @@ CREATE TABLE `quiz_opcoes` (
   `correta` tinyint(1) NOT NULL DEFAULT 0,
   `ordem` int(11) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
+  KEY `fk_opcao_pergunta` (`pergunta_id`),
   CONSTRAINT `fk_opcao_pergunta` FOREIGN KEY (`pergunta_id`) REFERENCES `quiz_perguntas` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=121 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `alunos`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `alunos` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user` varchar(25) NOT NULL,
+  `pass` varchar(255) NOT NULL,
+  `trocar_senha` tinyint(1) NOT NULL DEFAULT 1,
+  `nome` varchar(164) NOT NULL,
+  `cpf` varchar(15) NOT NULL,
+  `data_nasc` date NOT NULL,
+  `adm` tinyint(1) NOT NULL DEFAULT 0,
+  `aula` int(11) NOT NULL DEFAULT 1,
+  `ultimo_login` datetime NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `user` (`user`),
+  UNIQUE KEY `cpf` (`cpf`)
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `aulas_concluidas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `aulas_concluidas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `aluno_id` int(11) NOT NULL,
+  `curso_id` varchar(50) NOT NULL,
+  `aula_num` int(11) NOT NULL,
+  `data` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_aluno_curso_aula` (`aluno_id`,`curso_id`,`aula_num`),
+  CONSTRAINT `fk_aluno` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=9 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `certificados`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `certificados` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `codigo` varchar(30) NOT NULL,
+  `aluno_id` int(11) NOT NULL,
+  `curso_id` varchar(50) NOT NULL,
+  `data_emissao` datetime DEFAULT current_timestamp(),
+  `arquivo` varchar(255) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `codigo` (`codigo`),
+  KEY `aluno_id` (`aluno_id`),
+  CONSTRAINT `certificados_ibfk_1` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `quiz_resultados`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `quiz_resultados` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `aluno_id` int(11) NOT NULL,
+  `curso_id` varchar(50) NOT NULL,
+  `acertos` int(11) NOT NULL,
+  `total` int(11) NOT NULL,
+  `percentual` decimal(5,2) NOT NULL,
+  `aprovado` tinyint(1) NOT NULL DEFAULT 0,
+  `data` timestamp NOT NULL DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  KEY `aluno_curso` (`aluno_id`,`curso_id`),
+  CONSTRAINT `fk_quiz_aluno` FOREIGN KEY (`aluno_id`) REFERENCES `alunos` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+DROP TABLE IF EXISTS `quiz_respostas`;
+/*!40101 SET @saved_cs_client     = @@character_set_client */;
+/*!40101 SET character_set_client = utf8 */;
+CREATE TABLE `quiz_respostas` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `resultado_id` int(11) NOT NULL,
+  `pergunta_id` int(11) NOT NULL,
+  `opcao_marcada` int(11) DEFAULT NULL,
+  `correta` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  KEY `idx_resultado` (`resultado_id`),
+  KEY `idx_pergunta` (`pergunta_id`),
+  CONSTRAINT `fk_resp_pergunta` FOREIGN KEY (`pergunta_id`) REFERENCES `quiz_perguntas` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_resp_resultado` FOREIGN KEY (`resultado_id`) REFERENCES `quiz_resultados` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=41 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+/*!40101 SET character_set_client = @saved_cs_client */;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
 
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
+-- ---------- CONTEÚDO DOS CURSOS (módulos, aulas, quizzes) ----------
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!40101 SET NAMES utf8mb4 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+LOCK TABLES `cursos` WRITE;
+/*!40000 ALTER TABLE `cursos` DISABLE KEYS */;
+INSERT INTO `cursos` VALUES (1,'informatica','Informática Básica','Conhecimentos fundamentais sobre o uso de computadores: navegação na internet, uso de programas e conceitos básicos de segurança.','img/computer.png',1,70,0,1,'2026-12-23 23:53:50'),(2,'word','Microsoft Word','Editor de texto para criar, editar e formatar documentos de forma fácil e eficiente.','img/microsoft-word.png',2,70,0,1,'2026-12-23 23:53:50'),(3,'excel','Microsoft Excel','Planilha eletrônica para organizar, calcular e analisar dados com tabelas, gráficos e fórmulas.','img/microsoft-exel.png',3,70,1,1,'2026-12-23 23:53:50');
+/*!40000 ALTER TABLE `cursos` ENABLE KEYS */;
+UNLOCK TABLES;
+
+LOCK TABLES `aulas` WRITE;
+/*!40000 ALTER TABLE `aulas` DISABLE KEYS */;
+INSERT INTO `aulas` VALUES (1,1,1,'Conhecendo o computador','<h2>Objetivo</h2><p>Conhecer os principais equipamentos utilizados em um computador.</p><p><br></p><h2>Principais componentes do computador</h2><p><img src=\"uploads/aulas/226b0a795dbae7121f2d67be30cd5a19.png\"></p><h3>Monitor</h3><p>O monitor é a tela do computador. Nele podemos visualizar textos, imagens, vídeos, programas e todas as atividades realizadas no computador.</p><h3>Gabinete</h3><p>O gabinete é a estrutura que guarda os principais componentes responsáveis pelo funcionamento do computador. É nele que geralmente encontramos o botão de ligar e algumas entradas para conectar equipamentos.</p><h3>Teclado</h3><p>O teclado é utilizado para digitar letras, números, símbolos e comandos. Ele possui teclas importantes, como Enter, Espaço, Shift e Backspace.</p><h3>Mouse</h3><p>O mouse permite movimentar o ponteiro na tela. Com ele, podemos clicar, selecionar, abrir programas, arrastar objetos e utilizar diferentes funções do computador.</p><h3>Impressora</h3><p>A impressora é utilizada para passar informações do computador para o papel. Com ela, podemos imprimir textos, documentos, imagens e outros materiais.</p><h3>Entrada USB</h3><p>A entrada USB é utilizada para conectar diferentes dispositivos ao computador, como pendrives, teclados, mouses, celulares e impressoras.</p><h3>Pendrive</h3><p>O pendrive é um pequeno dispositivo utilizado para armazenar e transportar arquivos, como documentos, imagens, vídeos e músicas. Ele é conectado ao computador por meio de uma entrada USB.</p><h3>Notebook</h3><p>O notebook é um computador portátil. Ele reúne tela, teclado, mouse sensível ao toque e componentes internos em um único equipamento. Também pode funcionar com bateria.</p>','nenhuma',NULL,'2026-07-31 14:52:04','2026-07-31 16:41:04'),(2,1,2,'Como ligar e desligar o computador','<h2>Objetivo</h2><p>Aprender a ligar e desligar o computador corretamente.</p><p><br></p><h2>Botão de ligar</h2><p>O botão de ligar é utilizado para iniciar o computador.</p><p>Geralmente, ele possui o símbolo de um círculo com um pequeno traço na parte superior.</p><p>Nos computadores de mesa, esse botão costuma ficar na parte da frente do gabinete. Nos notebooks, ele pode ficar próximo ao teclado ou na lateral do aparelho.</p><p>Para ligar o computador, pressione o botão apenas uma vez e aguarde o sistema iniciar.</p><blockquote><strong>Importante:</strong> não é necessário apertar o botão várias vezes.</blockquote><p><br></p><h2>Tela de login</h2><p>Após o computador iniciar, aparecerá a tela de login.</p><p><img src=\"uploads/aulas/17550ce9d9b0681e966684237e98d0cb.png\"></p><p>Essa tela permite que o usuário acesse o computador utilizando sua conta.</p><p>Dependendo da configuração, poderá ser necessário informar:</p><ol><li data-list=\"bullet\">Nome de usuário;</li><li data-list=\"bullet\">Senha;</li><li data-list=\"bullet\">Código PIN.</li></ol><p>Depois de digitar a senha ou o PIN, pressione a tecla <strong>Enter</strong> ou clique no botão indicado na tela.</p><p>Em alguns computadores, não é necessário usar senha. Nesse caso, basta clicar no nome do usuário ou aguardar a abertura da área de trabalho.</p><p><br></p><h2>Botão Iniciar</h2><p>O botão Iniciar fica localizado na barra de tarefas, normalmente na parte inferior da tela.</p><p><img src=\"uploads/aulas/9ea077db1d2b85d2e6450d7553b619ba.jpg\"></p><p>Ele é representado pelo símbolo do Windows.</p><p>Por meio do botão Iniciar, é possível:</p><ol><li data-list=\"bullet\">Abrir programas;</li><li data-list=\"bullet\">Pesquisar arquivos;</li><li data-list=\"bullet\">Acessar configurações;</li><li data-list=\"bullet\">Reiniciar o computador;</li><li data-list=\"bullet\">Desligar o computador.</li></ol><p>Para abrir o menu, clique uma vez no botão Iniciar.</p><p><br></p><h2>Opção Desligar</h2><p>A opção Desligar encerra os programas e desliga completamente o computador.</p><p>Antes de desligar, salve os arquivos que estiver utilizando para evitar a perda de informações.</p><h3>Passo a passo</h3><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.<img src=\"uploads/aulas/a70f362718b6fe78e7e54d48c16e9dd9.jpg\"></li><li data-list=\"ordered\">Clique no símbolo de energia.<img src=\"uploads/aulas/2e40c7b80bc3dc416accf652c9a4d2b7.jpg\"></li><li data-list=\"ordered\">Clique em <strong>Desligar</strong>.<img src=\"uploads/aulas/a8f13984650a26feaa101fa417a70678.jpg\"></li><li data-list=\"ordered\">Aguarde até que a tela e o computador sejam desligados completamente.</li></ol><blockquote><strong>Atenção:</strong> não retire o computador da tomada enquanto ele estiver ligado.</blockquote><p><br></p><h2>Opção Reiniciar</h2><p>A opção Reiniciar desliga e liga o computador automaticamente.</p><p>Ela pode ser utilizada quando:</p><ol><li data-list=\"bullet\">O computador estiver muito lento;</li><li data-list=\"bullet\">Um programa não estiver funcionando corretamente;</li><li data-list=\"bullet\">Uma atualização solicitar a reinicialização;</li><li data-list=\"bullet\">For necessário corrigir algum problema simples.</li></ol><h3>Passo a passo</h3><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.<img src=\"uploads/aulas/f4075495a9d78dbd8cd12420dd1900d6.jpg\"></li><li data-list=\"ordered\">Clique no símbolo de energia.<img src=\"uploads/aulas/9bab7bda6f2df400118b46a087059fab.jpg\"></li><li data-list=\"ordered\">Clique em <strong>Reiniciar</strong>.<img src=\"uploads/aulas/18afc73c759246e2458daf93513dd69e.jpg\"></li><li data-list=\"ordered\">Aguarde o computador desligar e iniciar novamente.</li></ol><p>Durante a reinicialização, não pressione o botão de ligar e não retire o computador da tomada.</p>','nenhuma',NULL,'2026-07-31 15:55:47','2026-07-31 16:43:28'),(3,1,3,'Como usar o mouse','<h2>Objetivo</h2><p>Aprender a segurar o mouse, movimentar o ponteiro e usar os cliques.</p><p><br></p><h2>Para que serve o mouse</h2><p>O mouse move o <strong>ponteiro</strong>, a setinha que aparece na tela. Com ele, você escolhe, abre e arrasta o que está na tela.</p><p><img src=\"uploads/aulas/29be9619c544c0ef7be22e38052e102b.png\" alt=\"Desenho de um mouse mostrando o botão esquerdo, a roda e o botão direito\"></p><p><br></p><h2>Como segurar o mouse</h2><ol><li data-list=\"ordered\">Apoie a mão sobre o mouse, sem apertar.</li><li data-list=\"ordered\">Deixe o dedo indicador sobre o botão esquerdo.</li><li data-list=\"ordered\">Deixe o dedo médio sobre o botão direito.</li><li data-list=\"ordered\">Movimente o mouse devagar sobre a mesa e veja a setinha se mexer.</li></ol><blockquote><strong>Dica:</strong> se acabar o espaço na mesa, levante o mouse, coloque-o no meio de novo e continue. A setinha não sai do lugar enquanto o mouse está no ar.</blockquote><p><br></p><h2>Os tipos de clique</h2><h3>Um clique com o botão esquerdo</h3><p>É o mais usado. Serve para escolher um item, apertar um botão ou abrir um link.</p><h3>Dois cliques rápidos com o botão esquerdo</h3><p>É o <strong>clique duplo</strong>. Serve para abrir programas, pastas e arquivos que estão na área de trabalho.</p><h3>Um clique com o botão direito</h3><p>Abre uma lista com opções para o item, como copiar, colar e renomear. Para fechar a lista sem escolher nada, clique em um espaço vazio.</p><blockquote><strong>Atenção:</strong> mantenha o mouse parado na hora de clicar. Se a mão se mexer, o clique pode não funcionar.</blockquote><p><br></p><h2>Como arrastar</h2><ol><li data-list=\"ordered\">Coloque a setinha sobre o item.</li><li data-list=\"ordered\">Aperte o botão esquerdo e <strong>continue segurando</strong>.</li><li data-list=\"ordered\">Movimente o mouse até o lugar desejado.</li><li data-list=\"ordered\">Solte o botão.</li></ol><p><br></p><h2>A roda do mouse</h2><p>A roda fica entre os dois botões. Ela sobe e desce a página.</p><ol><li data-list=\"bullet\">Gire a roda na sua direção para descer a página.</li><li data-list=\"bullet\">Gire a roda para a frente para subir a página.</li></ol><p><br></p><h2>E no notebook?</h2><p>O notebook tem uma área sensível ao toque, chamada <strong>touchpad</strong>. Passe um dedo sobre ela para mover a setinha. Para clicar, toque uma vez ou aperte a parte de baixo.</p><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Vá até a área de trabalho e clique uma vez sobre a Lixeira. Veja que ela fica marcada.</li><li data-list=\"ordered\">Arraste a Lixeira para outro lugar da tela.</li><li data-list=\"ordered\">Dê dois cliques rápidos sobre a Lixeira para abrir.</li><li data-list=\"ordered\">Feche a janela clicando no <strong>X</strong>, no canto superior direito.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(4,1,4,'Como usar o teclado','<h2>Objetivo</h2><p>Conhecer as teclas mais importantes e aprender a digitar letras maiúsculas, acentos e símbolos.</p><p><br></p><h2>Conhecendo o teclado</h2><p><img src=\"uploads/aulas/76993ab83a4f1176eb9738682fc45a9d.png\" alt=\"Desenho de um teclado com as teclas principais destacadas\"></p><p>A posição de algumas teclas pode mudar de um teclado para outro, principalmente nos notebooks.</p><p><br></p><h2>As teclas mais usadas</h2><ol><li data-list=\"bullet\"><strong>Espaço:</strong> a tecla mais comprida. Separa uma palavra da outra.</li><li data-list=\"bullet\"><strong>Enter:</strong> passa para a linha de baixo ou confirma uma ação.</li><li data-list=\"bullet\"><strong>Backspace:</strong> apaga o que está <strong>antes</strong> do cursor. Em muitos teclados, ela tem uma seta para a esquerda.</li><li data-list=\"bullet\"><strong>Delete:</strong> apaga o que está <strong>depois</strong> do cursor.</li><li data-list=\"bullet\"><strong>Shift:</strong> usada junto com outra tecla. Em alguns teclados, aparece só uma seta para cima.</li><li data-list=\"bullet\"><strong>Caps Lock:</strong> liga e desliga as letras maiúsculas. Em alguns teclados, aparece como Fixa.</li><li data-list=\"bullet\"><strong>Tab:</strong> pula para o próximo campo de um formulário.</li><li data-list=\"bullet\"><strong>Esc:</strong> cancela ou fecha algumas janelas.</li><li data-list=\"bullet\"><strong>Setas:</strong> movem o cursor pelo texto.</li></ol><blockquote><strong>O que é o cursor?</strong> É o tracinho que fica piscando. Ele mostra onde a próxima letra vai aparecer.</blockquote><p><br></p><h2>Letras maiúsculas</h2><h3>Só uma letra maiúscula</h3><ol><li data-list=\"ordered\">Segure a tecla <strong>Shift</strong>.</li><li data-list=\"ordered\">Aperte a letra.</li><li data-list=\"ordered\">Solte as duas teclas.</li></ol><h3>Várias letras maiúsculas</h3><ol><li data-list=\"ordered\">Aperte <strong>Caps Lock</strong> uma vez para ligar.</li><li data-list=\"ordered\">Digite o texto.</li><li data-list=\"ordered\">Aperte <strong>Caps Lock</strong> de novo para desligar.</li></ol><p><br></p><h2>Acentos</h2><p>Primeiro aperte a tecla do acento. Nada aparece na tela, e isso é normal. Depois aperte a letra.</p><ol><li data-list=\"bullet\"><strong>á:</strong> aperte ´ e depois a letra a.</li><li data-list=\"bullet\"><strong>ã:</strong> aperte ~ e depois a letra a.</li><li data-list=\"bullet\"><strong>â:</strong> segure Shift, aperte a tecla ~, solte e depois aperte a letra a.</li><li data-list=\"bullet\"><strong>à:</strong> segure Shift, aperte a tecla ´, solte e depois aperte a letra a.</li><li data-list=\"bullet\"><strong>ç:</strong> a maioria dos teclados brasileiros tem a tecla Ç ao lado da letra L.</li></ol><p><br></p><h2>Símbolos</h2><p>Algumas teclas têm dois desenhos. Para usar o desenho <strong>de cima</strong>, segure <strong>Shift</strong> e aperte a tecla.</p><ol><li data-list=\"bullet\"><strong>@</strong> (arroba): Shift e 2. É usado nos endereços de e-mail.</li><li data-list=\"bullet\"><strong>!</strong> (exclamação): Shift e 1.</li><li data-list=\"bullet\"><strong>?</strong> (interrogação): na maioria dos teclados brasileiros, Shift e a tecla ao lado do ponto e vírgula.</li></ol><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>, digite <strong>Bloco de Notas</strong> e aperte <strong>Enter</strong>.</li><li data-list=\"ordered\">Digite o seu nome completo, com as iniciais maiúsculas.</li><li data-list=\"ordered\">Aperte <strong>Enter</strong> para passar para a linha de baixo.</li><li data-list=\"ordered\">Digite: <strong>Amanhã é dia de aula, você vai?</strong></li><li data-list=\"ordered\">Apague a última palavra com <strong>Backspace</strong> e escreva outra.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(5,1,5,'Como usar a área de trabalho','<h2>Objetivo</h2><p>Conhecer a tela principal do Windows e aprender a abrir, trocar e fechar janelas.</p><p><br></p><h2>O que é a área de trabalho</h2><p>É a tela que aparece depois que o computador liga. Dela, você chega aos programas e aos arquivos.</p><p><img src=\"uploads/aulas/f8e2f462f7ecb986c17f3fe88b675a8a.png\" alt=\"Desenho da área de trabalho mostrando os ícones, o botão Iniciar, a barra de tarefas e o relógio\"></p><ol><li data-list=\"bullet\"><strong>Ícones:</strong> desenhos que abrem programas, pastas e arquivos.</li><li data-list=\"bullet\"><strong>Barra de tarefas:</strong> faixa que normalmente fica na parte de baixo da tela. Mostra os programas abertos.</li><li data-list=\"bullet\"><strong>Botão Iniciar:</strong> tem o símbolo do Windows. Abre o menu com todos os programas.</li><li data-list=\"bullet\"><strong>Relógio:</strong> mostra a hora e a data. Perto dele ficam o som e a internet.</li><li data-list=\"bullet\"><strong>Lixeira:</strong> guarda os arquivos que foram apagados.</li></ol><blockquote><strong>No seu computador pode ser diferente:</strong> no Windows 10, o botão Iniciar fica no canto esquerdo. No Windows 11, ele costuma ficar no centro da barra.</blockquote><p><br></p><h2>Como abrir um programa</h2><h3>Pelo ícone</h3><p>Dê dois cliques rápidos sobre o ícone na área de trabalho.</p><h3>Pelo menu Iniciar</h3><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.</li><li data-list=\"ordered\">Digite o nome do programa, por exemplo, <strong>Calculadora</strong>.</li><li data-list=\"ordered\">Clique no programa quando ele aparecer na lista.</li></ol><p><br></p><h2>Os botões da janela</h2><p>Cada programa abre em uma janela. No canto superior direito, há três botões:</p><p><img src=\"uploads/aulas/ba825764a1e0c07a62e51e97076c0fbe.png\" alt=\"Desenho de uma janela mostrando os botões minimizar, maximizar e fechar\"></p><ol><li data-list=\"bullet\"><strong>Minimizar:</strong> esconde a janela, mas o programa continua aberto. Para voltar, clique no ícone dele na barra de tarefas.</li><li data-list=\"bullet\"><strong>Maximizar:</strong> faz a janela ocupar a tela inteira. Clique de novo para voltar ao tamanho anterior.</li><li data-list=\"bullet\"><strong>Fechar:</strong> encerra o programa. Salve o seu trabalho antes.</li></ol><p><br></p><h2>Como trocar de programa</h2><p>Você pode deixar vários programas abertos. Para trocar, clique no ícone do programa na barra de tarefas.</p><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra a <strong>Calculadora</strong> pelo menu Iniciar.</li><li data-list=\"ordered\">Abra o <strong>Bloco de Notas</strong> do mesmo jeito.</li><li data-list=\"ordered\">Troque de um para o outro pela barra de tarefas.</li><li data-list=\"ordered\">Minimize os dois.</li><li data-list=\"ordered\">Abra cada um de novo e feche no <strong>X</strong>.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(6,1,6,'Arquivos e pastas','<h2>Objetivo</h2><p>Aprender a guardar, encontrar e organizar os seus arquivos.</p><p><br></p><h2>Qual é a diferença</h2><ol><li data-list=\"bullet\"><strong>Arquivo:</strong> é uma coisa só, como uma foto, uma música ou um texto.</li><li data-list=\"bullet\"><strong>Pasta:</strong> é o lugar onde guardamos os arquivos, como uma gaveta.</li></ol><p><br></p><h2>O Explorador de Arquivos</h2><p>É o programa que mostra tudo o que está guardado no computador. Para abrir, clique no ícone da <strong>pasta amarela</strong> na barra de tarefas.</p><p><img src=\"uploads/aulas/fdc41f7b79b67278bef1e3009f25852c.png\" alt=\"Desenho do Explorador de Arquivos com a lista de lugares à esquerda e as pastas à direita\"></p><p>As pastas mais usadas são:</p><ol><li data-list=\"bullet\"><strong>Documentos:</strong> textos e planilhas.</li><li data-list=\"bullet\"><strong>Imagens:</strong> fotos e desenhos.</li><li data-list=\"bullet\"><strong>Downloads:</strong> o que você baixou da internet.</li></ol><p><br></p><h2>Como criar uma pasta</h2><ol><li data-list=\"ordered\">Clique com o botão direito em um espaço vazio da área de trabalho.</li><li data-list=\"ordered\">Passe o mouse sobre <strong>Novo</strong>.</li><li data-list=\"ordered\">Clique em <strong>Pasta</strong>.</li><li data-list=\"ordered\">Digite o nome da pasta e aperte <strong>Enter</strong>.</li></ol><p><br></p><h2>Como mudar o nome</h2><ol><li data-list=\"ordered\">Clique com o botão direito sobre o arquivo ou a pasta.</li><li data-list=\"ordered\">Clique em <strong>Renomear</strong>.</li><li data-list=\"ordered\">Digite o novo nome e aperte <strong>Enter</strong>.</li></ol><blockquote><strong>No Windows 11:</strong> a opção de renomear pode aparecer como um desenho no alto ou no pé da lista.</blockquote><p><br></p><h2>Como mover um arquivo</h2><p>Arraste o arquivo para cima da pasta e solte. Ele passa a ficar guardado dentro dela.</p><p><br></p><h2>Como apagar e recuperar</h2><p>Para apagar, clique uma vez no arquivo e aperte a tecla <strong>Delete</strong>. Ele vai para a Lixeira.</p><p>Se você se arrepender:</p><ol><li data-list=\"ordered\">Abra a <strong>Lixeira</strong> com dois cliques.</li><li data-list=\"ordered\">Clique com o botão direito sobre o arquivo.</li><li data-list=\"ordered\">Clique em <strong>Restaurar</strong>. Ele volta para o lugar de antes.</li></ol><blockquote><strong>Atenção:</strong> depois de esvaziar a Lixeira, não dá para recuperar os arquivos por ela. Arquivos apagados de um pendrive normalmente não passam pela Lixeira.</blockquote><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Crie uma pasta com o seu nome na área de trabalho.</li><li data-list=\"ordered\">Mude o nome dela para <strong>Curso de Informática</strong>.</li><li data-list=\"ordered\">Apague a pasta com a tecla <strong>Delete</strong>.</li><li data-list=\"ordered\">Recupere a pasta pela Lixeira.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(7,1,7,'Como navegar na internet','<h2>Objetivo</h2><p>Aprender a abrir o navegador, entrar em um site e fazer uma pesquisa.</p><p><br></p><h2>O que é o navegador</h2><p>O navegador é o programa que abre os sites. Os mais conhecidos são o <strong>Google Chrome</strong>, o <strong>Microsoft Edge</strong> e o <strong>Mozilla Firefox</strong>. Todos funcionam de um jeito parecido.</p><p><img src=\"uploads/aulas/976c6397671df620a2a702d359c9b426.png\" alt=\"Desenho de um navegador mostrando as abas, a barra de endereço e os botões voltar, avançar e atualizar\"></p><ol><li data-list=\"bullet\"><strong>Barra de endereço:</strong> onde você digita o endereço do site ou o que quer pesquisar.</li><li data-list=\"bullet\"><strong>Aba:</strong> cada página aberta fica em uma aba. Clique no <strong>+</strong> para abrir outra.</li><li data-list=\"bullet\"><strong>Voltar:</strong> a seta para a esquerda retorna à página anterior.</li><li data-list=\"bullet\"><strong>Avançar:</strong> a seta para a direita vai para a página seguinte.</li><li data-list=\"bullet\"><strong>Atualizar:</strong> a seta em círculo carrega a página de novo.</li></ol><p><br></p><h2>Como entrar em um site</h2><ol><li data-list=\"ordered\">Abra o navegador.</li><li data-list=\"ordered\">Clique na barra de endereço.</li><li data-list=\"ordered\">Digite o endereço, por exemplo, <strong>www.gov.br</strong></li><li data-list=\"ordered\">Aperte <strong>Enter</strong>.</li></ol><blockquote><strong>Dica:</strong> endereço de site não tem espaço e quase nunca tem acento. Digite com atenção, porque uma letra trocada pode levar a outro site.</blockquote><p><br></p><h2>Como fazer uma pesquisa</h2><ol><li data-list=\"ordered\">Clique na barra de endereço.</li><li data-list=\"ordered\">Digite o que você procura, por exemplo, <strong>receita de bolo de cenoura</strong>.</li><li data-list=\"ordered\">Aperte <strong>Enter</strong>.</li><li data-list=\"ordered\">Leia os títulos que aparecem e clique em um deles.</li></ol><p>Se não gostar da página, clique em <strong>Voltar</strong> e escolha outra.</p><blockquote><strong>Atenção:</strong> os primeiros resultados podem ser anúncios. Eles aparecem com a palavra <strong>Patrocinado</strong> ou <strong>Anúncio</strong>.</blockquote><p><br></p><h2>Links</h2><p>Links são textos, botões ou imagens que levam a outra página. Quando a setinha do mouse vira uma <strong>mãozinha</strong>, você está sobre um link.</p><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra o navegador e pesquise <strong>previsão do tempo em São Paulo</strong>.</li><li data-list=\"ordered\">Entre em um dos resultados.</li><li data-list=\"ordered\">Abra uma nova aba e entre em <strong>www.gov.br</strong></li><li data-list=\"ordered\">Troque de uma aba para a outra.</li><li data-list=\"ordered\">Feche uma das abas clicando no <strong>X</strong> dela.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(8,1,8,'Segurança na internet','<h2>Objetivo</h2><p>Aprender os cuidados básicos para evitar golpes e proteger as suas contas.</p><p><br></p><h2>Como os golpes funcionam</h2><p>Os golpistas se passam por bancos, lojas, órgãos do governo ou até parentes. Eles tentam fazer você clicar em um link, informar uma senha ou enviar dinheiro.</p><p>Desconfie quando a mensagem:</p><ol><li data-list=\"bullet\">Tem pressa, como \"sua conta será bloqueada hoje\";</li><li data-list=\"bullet\">Promete prêmio ou preço muito abaixo do normal;</li><li data-list=\"bullet\">Pede senha ou código recebido no celular;</li><li data-list=\"bullet\">Vem de um parente que trocou de número e pede dinheiro.</li></ol><blockquote><strong>Regra de ouro:</strong> nunca informe a sua senha nem um código de verificação para outra pessoa, mesmo que ela diga que é do banco.</blockquote><p><br></p><h2>Confira o endereço do site</h2><p>Leia o endereço antes de digitar qualquer dado. Os sites falsos usam nomes parecidos com os verdadeiros.</p><p><img src=\"uploads/aulas/44980a47b61f6d48744282d9f708ad37.png\" alt=\"Comparação entre um endereço verdadeiro e um endereço falso de um banco de exemplo\"></p><blockquote><strong>Atenção:</strong> o cadeado ao lado do endereço <strong>não garante</strong> que o site é verdadeiro. Sites falsos também podem ter cadeado.</blockquote><p>Na dúvida, não clique no link. Digite você mesmo o endereço ou ligue para a empresa usando um telefone que você já conhece.</p><p><br></p><h2>Senhas mais seguras</h2><ol><li data-list=\"bullet\">Use senhas compridas, por exemplo, juntando várias palavras.</li><li data-list=\"bullet\">Não use nome, data de nascimento nem números em sequência.</li><li data-list=\"bullet\">Não repita a mesma senha em contas diferentes.</li><li data-list=\"bullet\">Ative a <strong>verificação em duas etapas</strong> quando o site oferecer. Assim, só a senha não basta para entrar.</li></ol><p><br></p><h2>Em computadores compartilhados</h2><p>No telecentro ou na casa de outra pessoa:</p><ol><li data-list=\"ordered\">Não deixe o navegador salvar a sua senha.</li><li data-list=\"ordered\">Ao terminar, clique em <strong>Sair</strong> em todos os sites em que você entrou.</li><li data-list=\"ordered\">Feche o navegador.</li></ol><p><br></p><h2>Se você cair em um golpe</h2><ol><li data-list=\"ordered\">Avise o banco o mais rápido possível. Se foi por Pix, peça a contestação da transação.</li><li data-list=\"ordered\">Troque as senhas que podem ter sido descobertas.</li><li data-list=\"ordered\">Guarde as mensagens e os comprovantes.</li><li data-list=\"ordered\">Registre um boletim de ocorrência.</li></ol><p><br></p><h2>Agora é a sua vez</h2><p>Leia esta mensagem: <strong>\"Parabéns! Você ganhou um celular. Clique no link em até 10 minutos e informe os seus dados.\"</strong></p><p>Converse com o professor: quais sinais mostram que pode ser um golpe?</p>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(9,2,1,'Conhecendo o Word','<h2>Objetivo</h2><p>Aprender a abrir o Word, escrever um texto e salvar o documento.</p><p><br></p><h2>Para que serve o Word</h2><p>O Word é um programa para escrever. Com ele, você faz cartas, currículos, trabalhos e avisos.</p><p><br></p><h2>Como abrir</h2><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.</li><li data-list=\"ordered\">Digite <strong>Word</strong> e clique no programa.</li><li data-list=\"ordered\">Clique em <strong>Documento em branco</strong>.</li></ol><p><br></p><h2>A tela do Word</h2><p><img src=\"uploads/aulas/6169e703989d63f3b0439d0584ac1212.png\" alt=\"Desenho da tela do Word mostrando as guias, a faixa de opções e a página\"></p><ol><li data-list=\"bullet\"><strong>Guias:</strong> ficam no alto, como Página Inicial, Inserir e Revisão. Cada guia mostra um grupo de botões.</li><li data-list=\"bullet\"><strong>Página Inicial:</strong> tem os botões mais usados, como tamanho da letra e alinhamento.</li><li data-list=\"bullet\"><strong>Página:</strong> é a folha branca onde você escreve.</li></ol><blockquote><strong>Dica:</strong> a aparência pode mudar um pouco conforme a versão do Word, mas os botões principais são os mesmos.</blockquote><p><br></p><h2>Como escrever</h2><p>Clique na página e comece a digitar. Quando a linha acaba, o Word passa para a próxima <strong>sozinho</strong>. Aperte <strong>Enter</strong> só para começar um novo parágrafo.</p><p><br></p><h2>Errou? Dá para desfazer</h2><p>Segure <strong>Ctrl</strong> e aperte <strong>Z</strong>. O Word desfaz a última ação. Você pode repetir várias vezes.</p><p><br></p><h2>Como salvar</h2><ol><li data-list=\"ordered\">Clique em <strong>Arquivo</strong>, no canto superior esquerdo.</li><li data-list=\"ordered\">Clique em <strong>Salvar como</strong>.</li><li data-list=\"ordered\">Escolha onde guardar, por exemplo, a pasta <strong>Documentos</strong>.</li><li data-list=\"ordered\">Digite um nome para o arquivo.</li><li data-list=\"ordered\">Clique em <strong>Salvar</strong>.</li></ol><p>Depois da primeira vez, basta clicar no botão <strong>Salvar</strong>, que tem o desenho de um disquete. No Word em português, o atalho é <strong>Ctrl + B</strong>.</p><blockquote><strong>Atenção:</strong> salve várias vezes enquanto trabalha. Assim, você não perde o texto se faltar energia.</blockquote><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra um documento em branco.</li><li data-list=\"ordered\">Escreva três linhas contando por que você quer aprender informática.</li><li data-list=\"ordered\">Salve em Documentos com o nome <strong>Meu primeiro texto</strong>.</li><li data-list=\"ordered\">Feche o Word e abra o arquivo de novo.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(10,2,2,'Formatando o texto','<h2>Objetivo</h2><p>Aprender a mudar a letra, o tamanho e a cor, e a usar negrito, itálico e sublinhado.</p><p><br></p><h2>Primeiro, selecione</h2><p>Para mudar um texto que já está escrito, você precisa <strong>selecionar</strong> antes. O texto selecionado fica com o fundo colorido.</p><ol><li data-list=\"bullet\"><strong>Uma palavra:</strong> dê dois cliques sobre ela.</li><li data-list=\"bullet\"><strong>Um trecho:</strong> clique no começo, segure o botão esquerdo e arraste até o final.</li><li data-list=\"bullet\"><strong>O texto todo:</strong> no Word em português, segure <strong>Ctrl</strong> e aperte <strong>T</strong>.</li></ol><p><br></p><h2>Os botões de formatação</h2><p>Eles ficam na guia <strong>Página Inicial</strong>, no grupo <strong>Fonte</strong>.</p><p><img src=\"uploads/aulas/e5d10c67e19d5eb2ae315b684e70c5b8.png\" alt=\"Desenho dos botões de fonte, tamanho, negrito, itálico, sublinhado e cor da letra\"></p><ol><li data-list=\"bullet\"><strong>Fonte:</strong> o tipo da letra, como Arial ou Calibri.</li><li data-list=\"bullet\"><strong>Tamanho:</strong> quanto maior o número, maior a letra. Para textos comuns, use 11 ou 12.</li><li data-list=\"bullet\"><strong>N, de negrito:</strong> deixa a letra mais grossa. Bom para títulos.</li><li data-list=\"bullet\"><strong>I, de itálico:</strong> deixa a letra inclinada.</li><li data-list=\"bullet\"><strong>S, de sublinhado:</strong> coloca uma linha embaixo do texto.</li><li data-list=\"bullet\"><strong>Cor da fonte:</strong> é a letra A com uma faixa colorida. Clique na setinha ao lado para escolher a cor.</li></ol><p><br></p><h2>Passo a passo: um título em destaque</h2><ol><li data-list=\"ordered\">Selecione o título.</li><li data-list=\"ordered\">Clique no <strong>N</strong> para deixar em negrito.</li><li data-list=\"ordered\">Clique na setinha ao lado do número e escolha <strong>18</strong>.</li><li data-list=\"ordered\">Clique fora do texto para ver o resultado.</li></ol><p>Para tirar o negrito, selecione de novo e clique outra vez no <strong>N</strong>.</p><blockquote><strong>Dica:</strong> use poucos destaques. Um texto com muitas cores e letras diferentes fica difícil de ler.</blockquote><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra o arquivo <strong>Meu primeiro texto</strong>.</li><li data-list=\"ordered\">Escreva um título na primeira linha.</li><li data-list=\"ordered\">Deixe o título em negrito, tamanho 18.</li><li data-list=\"ordered\">Escolha uma palavra do texto e deixe sublinhada.</li><li data-list=\"ordered\">Salve o documento.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(11,2,3,'Parágrafo e alinhamento','<h2>Objetivo</h2><p>Entender o que é um parágrafo e aprender a posicionar o texto na página.</p><p><br></p><h2>O que é um parágrafo</h2><p>Parágrafo é um bloco de texto sobre um mesmo assunto. No Word, cada vez que você aperta <strong>Enter</strong>, começa um novo parágrafo.</p><p><br></p><h2>Os quatro alinhamentos</h2><p>Os botões ficam na guia <strong>Página Inicial</strong>, no grupo <strong>Parágrafo</strong>. O desenho das linhas em cada botão mostra como o texto vai ficar.</p><p><img src=\"uploads/aulas/fda1e3cdcb498e36d1b811b0e6271ff4.png\" alt=\"Quatro páginas mostrando texto alinhado à esquerda, centralizado, à direita e justificado\"></p><ol><li data-list=\"bullet\"><strong>À esquerda:</strong> é o mais comum e o mais fácil de ler.</li><li data-list=\"bullet\"><strong>Centralizado:</strong> fica no meio. Bom para títulos e convites.</li><li data-list=\"bullet\"><strong>À direita:</strong> usado em datas e assinaturas.</li><li data-list=\"bullet\"><strong>Justificado:</strong> deixa os dois lados retos. Muito usado em trabalhos e documentos.</li></ol><p><br></p><h2>Como mudar o alinhamento</h2><ol><li data-list=\"ordered\">Clique em qualquer lugar do parágrafo. Se forem vários, selecione todos.</li><li data-list=\"ordered\">Vá até a guia <strong>Página Inicial</strong>.</li><li data-list=\"ordered\">Clique no botão do alinhamento que você quer.</li></ol><blockquote><strong>Atenção:</strong> não use a barra de espaço para empurrar o texto até o meio. Use o botão <strong>Centralizar</strong>, que acerta a posição sozinho.</blockquote><p><br></p><h2>O recuo da primeira linha</h2><p>É aquele espacinho no começo do parágrafo.</p><ol><li data-list=\"ordered\">Coloque o cursor antes da primeira palavra.</li><li data-list=\"ordered\">Aperte a tecla <strong>Tab</strong> uma vez.</li></ol><p>Para fazer isso em vários parágrafos de uma vez:</p><ol><li data-list=\"ordered\">Selecione os parágrafos.</li><li data-list=\"ordered\">Na guia <strong>Página Inicial</strong>, clique na setinha no canto do grupo <strong>Parágrafo</strong>.</li><li data-list=\"ordered\">Em <strong>Especial</strong>, escolha <strong>Primeira linha</strong>.</li><li data-list=\"ordered\">Clique em <strong>OK</strong>.</li></ol><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra o seu texto e centralize o título.</li><li data-list=\"ordered\">Deixe os outros parágrafos justificados.</li><li data-list=\"ordered\">Escreva a data de hoje no final e alinhe à direita.</li><li data-list=\"ordered\">Salve o documento.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(12,2,4,'Espaçamento entre linhas','<h2>Objetivo</h2><p>Aprender a aumentar ou diminuir a distância entre as linhas e entre os parágrafos.</p><p><br></p><h2>Para que serve</h2><p>Linhas muito juntas cansam a vista. Um pouco mais de espaço deixa a leitura mais confortável.</p><p><img src=\"uploads/aulas/7a7f3a285adc685f1167f1ab15276139.png\" alt=\"Três exemplos do mesmo texto com espaçamento 1,0, 1,5 e 2,0\"></p><ol><li data-list=\"bullet\"><strong>1,0:</strong> linhas mais juntas. Cabe mais texto na página.</li><li data-list=\"bullet\"><strong>1,5:</strong> muito pedido em trabalhos escolares.</li><li data-list=\"bullet\"><strong>2,0:</strong> espaço duplo. Bom para textos que alguém vai corrigir à mão.</li></ol><p><br></p><h2>Como mudar o espaço entre as linhas</h2><ol><li data-list=\"ordered\">Selecione o texto. Para selecionar tudo, use <strong>Ctrl + T</strong> no Word em português.</li><li data-list=\"ordered\">Vá até a guia <strong>Página Inicial</strong>.</li><li data-list=\"ordered\">No grupo <strong>Parágrafo</strong>, clique no botão com <strong>linhas e setas para cima e para baixo</strong>.</li><li data-list=\"ordered\">Escolha o número, por exemplo, <strong>1,5</strong>.</li></ol><p><br></p><h2>Como mudar o espaço entre os parágrafos</h2><ol><li data-list=\"ordered\">Selecione os parágrafos.</li><li data-list=\"ordered\">Clique no mesmo botão de espaçamento.</li><li data-list=\"ordered\">Clique em <strong>Opções de Espaçamento de Linha</strong>.</li><li data-list=\"ordered\">Em <strong>Espaçamento</strong>, mude os números de <strong>Antes</strong> e <strong>Depois</strong>.</li><li data-list=\"ordered\">Clique em <strong>OK</strong>.</li></ol><blockquote><strong>Dica:</strong> prefira esse ajuste a apertar <strong>Enter</strong> várias vezes. O espaço fica igual no documento inteiro.</blockquote><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra o seu texto e selecione tudo.</li><li data-list=\"ordered\">Coloque o espaçamento em <strong>2,0</strong> e veja a diferença.</li><li data-list=\"ordered\">Mude para <strong>1,5</strong>.</li><li data-list=\"ordered\">Salve o documento.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(13,2,5,'Revisão de texto','<h2>Objetivo</h2><p>Aprender a encontrar e corrigir erros antes de entregar ou imprimir um documento.</p><p><br></p><h2>Os sublinhados coloridos</h2><p>Enquanto você digita, o Word marca o que pode estar errado.</p><p><img src=\"uploads/aulas/6aaa7a3a340b0660f4a33fc8a4aa8ed3.png\" alt=\"Texto com uma palavra sublinhada em vermelho e a lista de sugestões de correção\"></p><ol><li data-list=\"bullet\"><strong>Vermelho:</strong> possível erro de escrita.</li><li data-list=\"bullet\"><strong>Azul ou verde:</strong> possível erro de gramática. A cor muda conforme a versão do Word.</li></ol><p>Esses sublinhados aparecem só na tela. Eles não saem na impressão.</p><p><br></p><h2>Como corrigir uma palavra</h2><ol><li data-list=\"ordered\">Clique com o <strong>botão direito</strong> sobre a palavra sublinhada.</li><li data-list=\"ordered\">Leia as sugestões.</li><li data-list=\"ordered\">Clique na palavra correta. O Word faz a troca.</li></ol><blockquote><strong>Atenção:</strong> nem todo sublinhado é erro. O Word pode não conhecer nomes de pessoas, ruas e cidades. Nesse caso, escolha <strong>Ignorar</strong>.</blockquote><p><br></p><h2>Como revisar o texto inteiro</h2><ol><li data-list=\"ordered\">Clique na guia <strong>Revisão</strong>.</li><li data-list=\"ordered\">Clique em <strong>Ortografia e Gramática</strong> ou <strong>Editor</strong>, conforme a versão.</li><li data-list=\"ordered\">Para cada aviso, aceite a sugestão ou ignore.</li></ol><p>Você também pode apertar a tecla <strong>F7</strong>. Em alguns notebooks, é preciso segurar a tecla <strong>Fn</strong> junto.</p><p><br></p><h2>O Word não vê tudo</h2><p>Leia estas frases:</p><ol><li data-list=\"bullet\"><strong>Ele foi à cidade em junho.</strong></li><li data-list=\"bullet\"><strong>Ele foi à cidade em julho.</strong></li></ol><p>As duas estão escritas corretamente, mas só uma tem o mês certo. O Word não sabe qual é. Por isso, depois da correção automática, <strong>leia o texto com calma</strong>, de preferência em voz alta.</p><p><br></p><h2>Lista para conferir antes de entregar</h2><ol><li data-list=\"bullet\">O título está correto?</li><li data-list=\"bullet\">Os nomes e as datas estão certos?</li><li data-list=\"bullet\">As frases começam com letra maiúscula e terminam com ponto?</li><li data-list=\"bullet\">O alinhamento e o espaçamento estão iguais no texto todo?</li></ol><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Em um documento novo, escreva de propósito: <strong>Eu gosot de estudar informatica.</strong></li><li data-list=\"ordered\">Veja quais palavras ficam sublinhadas.</li><li data-list=\"ordered\">Corrija cada uma com o botão direito.</li><li data-list=\"ordered\">Abra o seu primeiro texto e faça a revisão completa.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(14,3,1,'Conhecendo o Excel','<h2>Objetivo</h2><p>Conhecer a tela do Excel e entender o que são linhas, colunas e células.</p><p><br></p><h2>Para que serve o Excel</h2><p>O Excel organiza informações em tabelas e faz contas. Ele serve para controlar os gastos da casa, montar uma lista de compras ou calcular notas.</p><p><br></p><h2>Como abrir</h2><ol><li data-list=\"ordered\">Clique no botão <strong>Iniciar</strong>.</li><li data-list=\"ordered\">Digite <strong>Excel</strong> e clique no programa.</li><li data-list=\"ordered\">Clique em <strong>Pasta de trabalho em branco</strong>.</li></ol><p><br></p><h2>A tela do Excel</h2><p><img src=\"uploads/aulas/c6ce82983e27bd44d89944a826a875be.png\" alt=\"Desenho da tela do Excel mostrando as colunas, as linhas, a célula B2, a caixa de nome e a barra de fórmulas\"></p><ol><li data-list=\"bullet\"><strong>Colunas:</strong> ficam em pé e têm letras: A, B, C.</li><li data-list=\"bullet\"><strong>Linhas:</strong> ficam deitadas e têm números: 1, 2, 3.</li><li data-list=\"bullet\"><strong>Célula:</strong> é cada quadradinho.</li><li data-list=\"bullet\"><strong>Barra de fórmulas:</strong> mostra o que está dentro da célula escolhida.</li></ol><p><br></p><h2>O nome da célula</h2><p>Cada célula tem um nome: a letra da coluna mais o número da linha. A célula <strong>B2</strong> está na coluna B, linha 2. É como no jogo batalha naval.</p><p><br></p><h2>Como escrever em uma célula</h2><ol><li data-list=\"ordered\">Clique na célula.</li><li data-list=\"ordered\">Digite o texto ou o número.</li><li data-list=\"ordered\">Aperte <strong>Enter</strong> para confirmar. O Excel vai para a célula de baixo.</li></ol><p>Para ir para a célula ao lado, aperte <strong>Tab</strong> no lugar de Enter.</p><p><br></p><h2>Como corrigir</h2><ol><li data-list=\"bullet\"><strong>Trocar tudo:</strong> clique na célula e digite por cima.</li><li data-list=\"bullet\"><strong>Mudar só uma parte:</strong> dê dois cliques na célula e corrija.</li><li data-list=\"bullet\"><strong>Apagar:</strong> clique na célula e aperte <strong>Delete</strong>.</li></ol><p><br></p><h2>Como salvar</h2><ol><li data-list=\"ordered\">Clique em <strong>Arquivo</strong> e depois em <strong>Salvar como</strong>.</li><li data-list=\"ordered\">Escolha a pasta <strong>Documentos</strong>.</li><li data-list=\"ordered\">Digite o nome e clique em <strong>Salvar</strong>.</li></ol><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra uma planilha em branco.</li><li data-list=\"ordered\">Em <strong>A1</strong>, escreva <strong>Produto</strong>. Em <strong>B1</strong>, escreva <strong>Preço</strong>.</li><li data-list=\"ordered\">Nas linhas de baixo, escreva três produtos e os preços.</li><li data-list=\"ordered\">Salve com o nome <strong>Lista de compras</strong>.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(15,3,2,'Organizando os dados','<h2>Objetivo</h2><p>Aprender a selecionar células, ajustar colunas, inserir linhas e preencher sequências.</p><p><br></p><h2>Como selecionar várias células</h2><ol><li data-list=\"ordered\">Clique na primeira célula.</li><li data-list=\"ordered\">Segure o botão esquerdo e arraste até a última.</li><li data-list=\"ordered\">Solte o botão.</li></ol><p>Um grupo de células tem um nome especial. <strong>A1:B4</strong> quer dizer \"da célula A1 até a célula B4\".</p><blockquote><strong>Dica:</strong> para selecionar uma coluna inteira, clique na letra dela. Para uma linha inteira, clique no número.</blockquote><p><br></p><h2>O texto não cabe na coluna</h2><ol><li data-list=\"ordered\">Coloque a setinha na linha que separa duas letras, no alto da planilha.</li><li data-list=\"ordered\">Quando ela virar uma <strong>seta dupla</strong>, dê dois cliques. A coluna se ajusta sozinha.</li></ol><p>Você também pode segurar e arrastar até o tamanho desejado.</p><blockquote><strong>Apareceu #####?</strong> Não é erro. A coluna está estreita demais para mostrar o número. Basta aumentar a largura.</blockquote><p><br></p><h2>Como inserir ou excluir uma linha</h2><ol><li data-list=\"ordered\">Clique com o botão direito no <strong>número</strong> da linha.</li><li data-list=\"ordered\">Escolha <strong>Inserir</strong> para criar uma linha nova acima dela, ou <strong>Excluir</strong> para apagar.</li></ol><p>Com as colunas é igual: clique com o botão direito na <strong>letra</strong>.</p><p><br></p><h2>A alça de preenchimento</h2><p>É o quadradinho no canto de baixo da célula escolhida. Ele completa sequências para você.</p><p><img src=\"uploads/aulas/20500c232efec367b8761b8a20d1dde2.png\" alt=\"Desenho de uma célula com a palavra janeiro e a alça de preenchimento no canto, completando os meses abaixo\"></p><ol><li data-list=\"ordered\">Digite <strong>janeiro</strong> em uma célula e aperte <strong>Enter</strong>.</li><li data-list=\"ordered\">Clique de novo nessa célula.</li><li data-list=\"ordered\">Coloque o mouse sobre o quadradinho do canto. A setinha vira uma <strong>cruz fina</strong>.</li><li data-list=\"ordered\">Segure e arraste para baixo. O Excel completa com fevereiro, março, abril.</li></ol><p>Para números, digite <strong>1</strong> em uma célula e <strong>2</strong> na de baixo. Selecione as duas e arraste.</p><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Em uma planilha nova, preencha os 12 meses usando a alça.</li><li data-list=\"ordered\">Ajuste a largura da coluna.</li><li data-list=\"ordered\">Insira uma linha acima de janeiro e escreva o título <strong>Mês</strong>.</li><li data-list=\"ordered\">Salve com o nome <strong>Meus gastos</strong>.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(16,3,3,'Formatação da planilha','<h2>Objetivo</h2><p>Aprender a deixar a planilha bonita e fácil de ler.</p><p><img src=\"uploads/aulas/de4d81a18921b6aeea5cf8f5c7f4daa1.png\" alt=\"A mesma tabela antes e depois da formatação, com título colorido, bordas e valores em reais\"></p><p><br></p><h2>Letra, cor e alinhamento</h2><p>Os botões ficam na guia <strong>Página Inicial</strong> e funcionam como no Word.</p><ol><li data-list=\"ordered\">Selecione as células.</li><li data-list=\"ordered\">Clique em <strong>N</strong> para deixar em negrito.</li><li data-list=\"ordered\">Use o <strong>balde de tinta</strong> para pintar o fundo.</li><li data-list=\"ordered\">Use os botões de alinhamento para centralizar.</li></ol><p><br></p><h2>Bordas</h2><p>As linhas cinza da planilha normalmente não saem na impressão. Para que elas apareçam no papel, coloque bordas.</p><ol><li data-list=\"ordered\">Selecione a tabela.</li><li data-list=\"ordered\">Na guia <strong>Página Inicial</strong>, clique na setinha ao lado do botão <strong>Bordas</strong>, que parece uma janelinha.</li><li data-list=\"ordered\">Clique em <strong>Todas as Bordas</strong>.</li></ol><p><br></p><h2>Valores em reais</h2><ol><li data-list=\"ordered\">Selecione as células com preços.</li><li data-list=\"ordered\">Na guia <strong>Página Inicial</strong>, encontre o grupo <strong>Número</strong>.</li><li data-list=\"ordered\">Abra a lista onde está escrito <strong>Geral</strong>.</li><li data-list=\"ordered\">Escolha <strong>Moeda</strong>.</li></ol><p>O número <strong>5</strong> passa a aparecer como <strong>R$ 5,00</strong>.</p><blockquote><strong>Dica:</strong> digite só o número e deixe o Excel colocar o <strong>R$</strong>. Para os centavos, use vírgula: <strong>5,50</strong>.</blockquote><p><br></p><h2>Outros formatos</h2><ol><li data-list=\"bullet\"><strong>Data Abreviada:</strong> mostra datas, como 25/03/2026.</li><li data-list=\"bullet\"><strong>Porcentagem:</strong> mostra o símbolo %. O número 0,1 vira 10%.</li></ol><p>O formato muda só a <strong>aparência</strong>. O valor usado nas contas continua o mesmo.</p><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra a planilha <strong>Lista de compras</strong>.</li><li data-list=\"ordered\">Deixe a primeira linha em negrito, centralizada e com fundo colorido.</li><li data-list=\"ordered\">Coloque os preços no formato <strong>Moeda</strong>.</li><li data-list=\"ordered\">Coloque bordas na tabela toda.</li><li data-list=\"ordered\">Salve a planilha.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(17,3,4,'Fórmulas básicas','<h2>Objetivo</h2><p>Aprender a somar, subtrair, multiplicar e dividir no Excel.</p><p><br></p><h2>Toda fórmula começa com =</h2><p>O sinal de igual avisa o Excel que ele deve fazer uma conta. Sem ele, o Excel entende que é só um texto.</p><p><br></p><h2>Os sinais das contas</h2><ol><li data-list=\"bullet\"><strong>Somar:</strong> + (exemplo: =10+5 dá 15)</li><li data-list=\"bullet\"><strong>Subtrair:</strong> - (exemplo: =10-5 dá 5)</li><li data-list=\"bullet\"><strong>Multiplicar:</strong> * (exemplo: =10*5 dá 50)</li><li data-list=\"bullet\"><strong>Dividir:</strong> / (exemplo: =10/5 dá 2)</li></ol><p>O asterisco (*) costuma ficar na tecla do número 8. Segure <strong>Shift</strong> para usar.</p><p><br></p><h2>Use o nome das células</h2><p>O melhor do Excel é fazer contas com as células. Se você mudar um número, o resultado muda <strong>sozinho</strong>.</p><p><img src=\"uploads/aulas/68deb91aec914a104478ae53707f1d10.png\" alt=\"Tabela de compras com a fórmula =B2*C2 calculando o total do arroz\"></p><p><br></p><h2>Passo a passo: preço vezes quantidade</h2><ol><li data-list=\"ordered\">Clique na célula onde o resultado vai aparecer, por exemplo, <strong>D2</strong>.</li><li data-list=\"ordered\">Digite <strong>=</strong></li><li data-list=\"ordered\">Clique na célula do preço, <strong>B2</strong>.</li><li data-list=\"ordered\">Digite o asterisco (*).</li><li data-list=\"ordered\">Clique na célula da quantidade, <strong>C2</strong>.</li><li data-list=\"ordered\">Aperte <strong>Enter</strong>.</li></ol><p>A célula mostra o resultado. Para ver a fórmula, clique na célula e olhe a <strong>barra de fórmulas</strong>.</p><p><br></p><h2>Copiar a fórmula para as outras linhas</h2><ol><li data-list=\"ordered\">Clique na célula com a fórmula.</li><li data-list=\"ordered\">Arraste a <strong>alça de preenchimento</strong> para baixo.</li></ol><p>O Excel ajusta as linhas sozinho: em D3, a fórmula vira <strong>=B3*C3</strong>.</p><p><br></p><h2>O que o Excel calcula primeiro</h2><p>Multiplicação e divisão vêm antes de soma e subtração. Use parênteses para mudar a ordem.</p><ol><li data-list=\"bullet\"><strong>=2+3*4</strong> dá 14.</li><li data-list=\"bullet\"><strong>=(2+3)*4</strong> dá 20.</li></ol><blockquote><strong>Apareceu #VALOR!?</strong> Normalmente há texto no lugar de um número. <strong>Apareceu #DIV/0!?</strong> A conta está dividindo por zero ou por uma célula vazia.</blockquote><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Monte uma tabela com <strong>Produto</strong>, <strong>Preço</strong>, <strong>Quantidade</strong> e <strong>Total</strong>.</li><li data-list=\"ordered\">Preencha três produtos.</li><li data-list=\"ordered\">Calcule o total do primeiro com uma fórmula.</li><li data-list=\"ordered\">Copie a fórmula para os outros com a alça.</li><li data-list=\"ordered\">Mude um preço e veja o total mudar.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39'),(18,3,5,'Soma, média, maior e menor','<h2>Objetivo</h2><p>Aprender a usar as funções prontas do Excel.</p><p><br></p><h2>O que é uma função</h2><p>Função é uma conta que já vem pronta. Para somar vinte células, você não precisa escrever uma por uma.</p><p><img src=\"uploads/aulas/d781c12df00596be01bae9e65a601dd0.png\" alt=\"Tabela de gastos com a função =SOMA(B2:B4) calculando o total\"></p><p>Veja as partes de <strong>=SOMA(B2:B4)</strong>:</p><ol><li data-list=\"bullet\"><strong>=</strong> começa a fórmula.</li><li data-list=\"bullet\"><strong>SOMA</strong> é o nome da função.</li><li data-list=\"bullet\"><strong>B2:B4</strong> são as células usadas. Os dois-pontos querem dizer \"até\".</li></ol><p><br></p><h2>O jeito mais fácil: AutoSoma</h2><ol><li data-list=\"ordered\">Clique na célula vazia logo abaixo dos números.</li><li data-list=\"ordered\">Na guia <strong>Página Inicial</strong>, clique em <strong>AutoSoma</strong>, o botão com o símbolo <strong>Σ</strong>.</li><li data-list=\"ordered\">Confira se o Excel marcou as células certas.</li><li data-list=\"ordered\">Aperte <strong>Enter</strong>.</li></ol><p><br></p><h2>Outras funções úteis</h2><ol><li data-list=\"bullet\"><strong>=MÉDIA(B2:B4)</strong> calcula a média.</li><li data-list=\"bullet\"><strong>=MÁXIMO(B2:B4)</strong> mostra o maior valor.</li><li data-list=\"bullet\"><strong>=MÍNIMO(B2:B4)</strong> mostra o menor valor.</li></ol><p>Elas também estão na <strong>setinha</strong> ao lado do botão AutoSoma.</p><blockquote><strong>Atenção:</strong> escreva os nomes com acento: MÉDIA, MÁXIMO e MÍNIMO. <strong>Apareceu #NOME?</strong> O nome da função está escrito errado.</blockquote><p><br></p><h2>Como digitar uma função</h2><ol><li data-list=\"ordered\">Clique na célula do resultado.</li><li data-list=\"ordered\">Digite <strong>=MÉDIA(</strong></li><li data-list=\"ordered\">Selecione as células com o mouse.</li><li data-list=\"ordered\">Digite <strong>)</strong> e aperte <strong>Enter</strong>.</li></ol><p><br></p><h2>Agora é a sua vez</h2><ol><li data-list=\"ordered\">Abra a planilha <strong>Meus gastos</strong>.</li><li data-list=\"ordered\">Escreva um valor para cada mês. Pode inventar.</li><li data-list=\"ordered\">Calcule o total do ano com <strong>AutoSoma</strong>.</li><li data-list=\"ordered\">Calcule a média por mês.</li><li data-list=\"ordered\">Descubra o maior e o menor gasto.</li><li data-list=\"ordered\">Coloque os valores no formato <strong>Moeda</strong> e salve.</li></ol>','nenhuma',NULL,'2026-12-29 16:03:39','2026-12-29 16:03:39');
+/*!40000 ALTER TABLE `aulas` ENABLE KEYS */;
+UNLOCK TABLES;
+
+LOCK TABLES `quiz_perguntas` WRITE;
+/*!40000 ALTER TABLE `quiz_perguntas` DISABLE KEYS */;
+INSERT INTO `quiz_perguntas` VALUES (1,1,'Você quer ver uma foto no computador. Em qual equipamento a imagem aparece?',1,'2026-12-29 16:05:07'),(2,1,'Qual é o jeito certo de desligar o computador?',2,'2026-12-29 16:05:07'),(3,1,'O que você faz para abrir um programa pelo ícone na área de trabalho?',3,'2026-12-29 16:05:07'),(4,1,'João digitou \"casaa\", e o cursor está piscando no final da palavra. Qual tecla apaga o último \"a\"?',4,'2026-12-29 16:05:07'),(5,1,'Como você digita o símbolo @ (arroba) na maioria dos teclados brasileiros?',5,'2026-12-29 16:05:07'),(6,1,'Você minimizou uma janela e ela sumiu da tela. Como faz para vê-la de novo?',6,'2026-12-29 16:05:07'),(7,1,'Você apagou sem querer um arquivo que estava na área de trabalho. O que deve fazer?',7,'2026-12-29 16:05:07'),(8,1,'No navegador, para que serve a seta que aponta para a esquerda?',8,'2026-12-29 16:05:07'),(9,1,'Você recebe uma mensagem: \"Sou do banco. Informe o código que chegou no seu celular\". O que deve fazer?',9,'2026-12-29 16:05:07'),(10,1,'Você entrou no seu e-mail em um computador do telecentro. O que deve fazer ao terminar?',10,'2026-12-29 16:05:07'),(11,2,'Para que o Word é mais indicado?',1,'2026-12-29 16:05:07'),(12,2,'Quando você deve apertar Enter ao escrever um texto no Word?',2,'2026-12-29 16:05:07'),(13,2,'Você apagou uma frase sem querer no Word. Qual atalho desfaz a última ação?',3,'2026-12-29 16:05:07'),(14,2,'O que você precisa fazer antes de colocar em negrito uma frase que já está escrita?',4,'2026-12-29 16:05:07'),(15,2,'No Word em português, o que faz o botão com a letra N?',5,'2026-12-29 16:05:07'),(16,2,'Qual é a melhor maneira de colocar um título no meio da página?',6,'2026-12-29 16:05:07'),(17,2,'Em qual alinhamento os dois lados do texto ficam retos?',7,'2026-12-29 16:05:07'),(18,2,'O professor pediu um trabalho com espaçamento 1,5. O que você precisa mudar?',8,'2026-12-29 16:05:07'),(19,2,'Uma palavra apareceu com um sublinhado vermelho. O que isso quer dizer?',9,'2026-12-29 16:05:07'),(20,2,'Você escreveu \"A festa será em junho\", mas o certo é julho. O que acontece na revisão do Word?',10,'2026-12-29 16:05:07'),(21,3,'Como se chama cada quadradinho da planilha do Excel?',1,'2026-12-29 16:05:07'),(22,3,'Onde fica a célula C4?',2,'2026-12-29 16:05:07'),(23,3,'Uma célula com número está mostrando #####. O que você deve fazer?',3,'2026-12-29 16:05:07'),(24,3,'Você escreveu \"janeiro\" em uma célula. Qual é o jeito mais rápido de completar os outros meses?',4,'2026-12-29 16:05:07'),(25,3,'Você quer que o número 5 apareça como R$ 5,00. Qual formato deve escolher?',5,'2026-12-29 16:05:07'),(26,3,'Com qual sinal toda fórmula do Excel deve começar?',6,'2026-12-29 16:05:07'),(27,3,'O preço está em B2 e a quantidade está em C2. Qual fórmula calcula o total da compra?',7,'2026-12-29 16:05:07'),(28,3,'Qual é o resultado da fórmula =2+3*4?',8,'2026-12-29 16:05:07'),(29,3,'O que a fórmula =SOMA(B2:B6) faz?',9,'2026-12-29 16:05:07'),(30,3,'Você anotou os gastos de cada mês. Qual função mostra o maior gasto?',10,'2026-12-29 16:05:07');
+/*!40000 ALTER TABLE `quiz_perguntas` ENABLE KEYS */;
+UNLOCK TABLES;
+
+LOCK TABLES `quiz_opcoes` WRITE;
+/*!40000 ALTER TABLE `quiz_opcoes` DISABLE KEYS */;
+INSERT INTO `quiz_opcoes` VALUES (1,1,'Teclado',0,1),(2,1,'Monitor',1,2),(3,1,'Gabinete',0,3),(4,1,'Pendrive',0,4),(5,2,'Usar a opção Desligar no menu Iniciar',1,1),(6,2,'Tirar o computador da tomada',0,2),(7,2,'Apertar o botão do monitor',0,3),(8,2,'Fechar todas as janelas abertas',0,4),(9,3,'Dou um clique com o botão direito',0,1),(10,3,'Giro a roda do mouse sobre o ícone',0,2),(11,3,'Arrasto o ícone para a Lixeira',0,3),(12,3,'Dou dois cliques rápidos com o botão esquerdo',1,4),(13,4,'Delete',0,1),(14,4,'Tab',0,2),(15,4,'Backspace',1,3),(16,4,'Caps Lock',0,4),(17,5,'Seguro Shift e aperto o 8',0,1),(18,5,'Seguro Shift e aperto o 2',1,2),(19,5,'Ligo o Caps Lock e aperto o 2',0,3),(20,5,'Aperto Enter e depois o 2',0,4),(21,6,'Clico no ícone do programa na barra de tarefas',1,1),(22,6,'Desligo e ligo o computador',0,2),(23,6,'Procuro a janela dentro da Lixeira',0,3),(24,6,'Aperto a tecla Caps Lock',0,4),(25,7,'Esvaziar a Lixeira',0,1),(26,7,'Atualizar a página do navegador',0,2),(27,7,'Criar uma pasta com o mesmo nome',0,3),(28,7,'Abrir a Lixeira e restaurar o arquivo',1,4),(29,8,'Fechar a página atual',0,1),(30,8,'Abrir uma nova aba',0,2),(31,8,'Voltar para a página anterior',1,3),(32,8,'Apagar o que foi digitado',0,4),(33,9,'Informar o código, porque a mensagem diz que é do banco',0,1),(34,9,'Não informar o código e ligar para o banco por um telefone que já conheço',1,2),(35,9,'Informar só a metade do código, para ficar mais seguro',0,3),(36,9,'Pedir para a pessoa enviar a mensagem de novo e informar o código',0,4),(37,10,'Clicar em Sair e fechar o navegador',1,1),(38,10,'Minimizar a janela do navegador',0,2),(39,10,'Salvar a senha para a próxima vez',0,3),(40,10,'Desligar somente o monitor',0,4),(41,11,'Assistir a vídeos na internet',0,1),(42,11,'Escrever textos, como cartas e currículos',1,2),(43,11,'Guardar os arquivos apagados',0,3),(44,11,'Ligar e desligar o computador',0,4),(45,12,'Quando quero começar um novo parágrafo',1,1),(46,12,'No final de cada linha da página',0,2),(47,12,'Depois de cada palavra',0,3),(48,12,'Só quando termino o documento',0,4),(49,13,'Ctrl + T',0,1),(50,13,'Shift + 2',0,2),(51,13,'Caps Lock',0,3),(52,13,'Ctrl + Z',1,4),(53,14,'Apagar a frase',0,1),(54,14,'Imprimir o documento',0,2),(55,14,'Selecionar a frase',1,3),(56,14,'Fechar o documento',0,4),(57,15,'Deixa a letra inclinada',0,1),(58,15,'Deixa a letra mais grossa',1,2),(59,15,'Coloca uma linha embaixo do texto',0,3),(60,15,'Abre um novo documento',0,4),(61,16,'Usar o botão Centralizar',1,1),(62,16,'Apertar a barra de espaço várias vezes',0,2),(63,16,'Aumentar o tamanho da letra',0,3),(64,16,'Apertar Enter várias vezes',0,4),(65,17,'Centralizado',0,1),(66,17,'À esquerda',0,2),(67,17,'À direita',0,3),(68,17,'Justificado',1,4),(69,18,'O tamanho da letra',0,1),(70,18,'A largura da folha',0,2),(71,18,'A distância entre as linhas',1,3),(72,18,'A quantidade de páginas',0,4),(73,19,'A palavra vai ser impressa em vermelho',0,1),(74,19,'Pode haver um erro na escrita da palavra',1,2),(75,19,'A palavra foi salva no computador',0,3),(76,19,'A palavra está em negrito',0,4),(77,20,'O Word não avisa, porque a palavra está escrita corretamente',1,1),(78,20,'O Word sublinha a palavra junho em vermelho',0,2),(79,20,'O Word troca junho por julho sozinho',0,3),(80,20,'O Word não deixa salvar o documento',0,4),(81,21,'Coluna',0,1),(82,21,'Célula',1,2),(83,21,'Guia',0,3),(84,21,'Página',0,4),(85,22,'Na coluna C, linha 4',1,1),(86,22,'Na linha C, coluna 4',0,2),(87,22,'Na quarta planilha',0,3),(88,22,'Na coluna D, linha 3',0,4),(89,23,'Apagar o número e digitar de novo',0,1),(90,23,'Mudar a cor da letra',0,2),(91,23,'Fechar o Excel sem salvar',0,3),(92,23,'Aumentar a largura da coluna',1,4),(93,24,'Apertar Enter doze vezes',0,1),(94,24,'Clicar no balde de tinta',0,2),(95,24,'Arrastar a alça de preenchimento para baixo',1,3),(96,24,'Colocar bordas nas células',0,4),(97,25,'Porcentagem',0,1),(98,25,'Moeda',1,2),(99,25,'Data Abreviada',0,3),(100,25,'Texto',0,4),(101,26,'=',1,1),(102,26,'%',0,2),(103,26,'*',0,3),(104,26,'?',0,4),(105,27,'=B2/C2',0,1),(106,27,'=B2-C2',0,2),(107,27,'B2*C2',0,3),(108,27,'=B2*C2',1,4),(109,28,'20',0,1),(110,28,'24',0,2),(111,28,'14',1,3),(112,28,'9',0,4),(113,29,'Soma apenas as células B2 e B6',0,1),(114,29,'Soma todas as células de B2 até B6',1,2),(115,29,'Divide B2 por B6',0,3),(116,29,'Mostra o maior valor entre B2 e B6',0,4),(117,30,'MÁXIMO',1,1),(118,30,'MÉDIA',0,2),(119,30,'MÍNIMO',0,3),(120,30,'SOMA',0,4);
+/*!40000 ALTER TABLE `quiz_opcoes` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+
+-- ---------- ADMINISTRADOR INICIAL ----------
+INSERT INTO `alunos` (`user`,`pass`,`trocar_senha`,`nome`,`cpf`,`data_nasc`,`adm`,`aula`)
+VALUES ('adm_teste','123',1,'Administrador','000.000.000-00','2000-01-01',1,1);
+
+SET FOREIGN_KEY_CHECKS = 1;

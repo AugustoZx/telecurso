@@ -79,14 +79,15 @@ O banco e os certificados têm dados pessoais dos alunos. Não envie esses arqui
 | `curso.php`, `quiz.php` | Aula e quiz |
 | `admin.php` | Gestão dos alunos |
 | `admin_cursos.php` | Gestão de módulos, aulas e perguntas |
+| `admin_quiz.php` | Painel de desempenho dos alunos nos quizzes |
 | `certificado.php` | Geração do certificado em PDF |
 | `cursos.php` | Consulta dos cursos e regras de progresso e bloqueio |
 | `menu.php` | Menu das telas internas |
 | `config.php` | Conexão com o banco |
 | `css/app.css`, `js/app.js` | Estilos e scripts comuns |
-| `sql/` | Criação do banco e scripts de manutenção |
+| `sql/curso_tele.sql` | Arquivo mestre do banco — importe no phpMyAdmin para criar tudo |
 
-O arquivo `sql/reset_db` apaga **todos** os dados, inclusive alunos e aulas. Use só se quiser começar do zero.
+O `sql/curso_tele.sql` é um **único arquivo**: cria todas as tabelas, já traz o conteúdo dos cursos e um administrador inicial (`adm_teste` / `123`). Importe-o apenas em um banco **vazio** — num banco que já tem dados, ele apaga e recria tudo.
 
 ## Próximos passos
 
