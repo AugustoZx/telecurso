@@ -66,6 +66,23 @@
         $stmt->bind_param("isiidi", $aluno_id, $curso_id, $acertos, $total, $percentual, $aprovado);
         $stmt->execute();
 
+        // Guarda cada resposta individual, para o painel de desempenho do admin
+        // (quais perguntas o aluno errou/acertou e onde a turma tem dificuldade).
+        $resultado_id = $conexao->insert_id;
+        if ($resultado_id > 0) {
+            $sql_resp = "INSERT INTO quiz_respostas (resultado_id, pergunta_id, opcao_marcada, correta)
+                         VALUES (?, ?, ?, ?)";
+            $stmt_resp = $conexao->prepare($sql_resp);
+            foreach ($detalhe as $pid => $d) {
+                $pid_i   = (int) $pid;
+                $marcada = $d['marcada']; // pode ser null, se o aluno deixou em branco
+                $ok      = $d['ok'] ? 1 : 0;
+                $stmt_resp->bind_param("iiii", $resultado_id, $pid_i, $marcada, $ok);
+                $stmt_resp->execute();
+            }
+            $stmt_resp->close();
+        }
+
         $resultado = [
             'acertos'    => $acertos,
             'total'      => $total,

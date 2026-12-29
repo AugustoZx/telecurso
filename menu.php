@@ -16,6 +16,8 @@ if ($menu_admin) {
         '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.6-3.4 3.1-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M15.5 4.9a3.5 3.5 0 0 1 0 6.2M18 14.6c1.9.8 3.1 2.5 3.5 4.9"/>'];
     $menu_itens[] = ['conteudo', 'admin_cursos.php', 'Conteúdo',
         '<path d="M12 6.5C10 5 7 4.5 3.5 4.5v13.5c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20"/>'];
+    $menu_itens[] = ['desempenho', 'admin_quiz.php', 'Desempenho',
+        '<path d="M4 19.5h16M6.5 19.5v-6M12 19.5V8M17.5 19.5v-9"/>'];
 }
 $menu_itens[] = ['inicio', 'index.php', 'Início',
     '<path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>'];
