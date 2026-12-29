@@ -14,3 +14,6 @@
 
 # Artefatos de teste manual (curl, cookies)
 _test*.txt
+
+# Configuração local com a senha do banco (nunca versionar)
+config.php
