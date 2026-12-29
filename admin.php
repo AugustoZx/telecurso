@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     /* -------- Proteção dupla: precisa estar logado E ser admin -------- */
     if (!isset($_SESSION['aluno_id'])) {
@@ -54,6 +54,17 @@
         return $em_uso;
     }
 
+    /* -------- Gera uma senha inicial aleatoria e facil de digitar --------
+       Sem letras/numeros ambiguos (0 O 1 l i). O aluno troca no 1o acesso. */
+    function gerar_senha_inicial() {
+        $letras = 'abcdefghjkmnpqrstuvwxyz23456789';
+        $senha = '';
+        for ($i = 0; $i < 6; $i++) {
+            $senha .= $letras[random_int(0, strlen($letras) - 1)];
+        }
+        return $senha;
+    }
+
     /* -------- Processa o cadastro de um novo aluno (POST) -------- */
     $cadastro_msg  = '';
     $cadastro_erro = false;
@@ -68,9 +79,11 @@
         $novo_nasc = $_POST['data_nasc'] ?? '';
         $novo_adm  = isset($_POST['adm']) ? 1 : 0;
 
-        /* Senha padrão para todo cadastro feito pelo admin.
-           O aluno é obrigado a trocá-la no primeiro login (trocar_senha = 1). */
-        $novo_pass = '123';
+        /* Senha inicial única, gerada agora e guardada com hash. O aluno é
+           obrigado a trocá-la no primeiro login (trocar_senha = 1). A versão
+           legível é mostrada ao admin uma vez (mais abaixo). */
+        $senha_inicial = gerar_senha_inicial();
+        $novo_pass = password_hash($senha_inicial, PASSWORD_DEFAULT);
 
         /* -------- Validação básica -------- */
         if ($novo_user === '' || $novo_nome === '' || $novo_cpf === '' || $novo_nasc === '') {
@@ -100,6 +113,8 @@
                 $ins->bind_param("sssssi", $novo_user, $novo_pass, $novo_nome, $novo_cpf, $novo_nasc, $novo_adm);
 
                 if ($ins->execute()) {
+                    // Guarda a senha inicial para mostrá-la ao admin na próxima página
+                    $_SESSION['senha_inicial'] = $senha_inicial;
                     // Redireciona (padrão PRG) para evitar reenvio do formulário
                     header('Location: admin.php?cadastro=ok');
                     exit;
@@ -145,12 +160,14 @@
             }
 
             if ($ed_reset_senha) {
-                // Volta a senha para o padrão "123" e força troca no próximo login
-                $senha_padrao = '123';
+                // Gera uma nova senha inicial (guardada com hash) e força troca no próximo login
+                $senha_inicial = gerar_senha_inicial();
+                $senha_hash = password_hash($senha_inicial, PASSWORD_DEFAULT);
+                $_SESSION['senha_inicial'] = $senha_inicial;
                 $upd = $conexao->prepare(
                     "UPDATE alunos SET user = ?, pass = ?, trocar_senha = 1, nome = ?, cpf = ?, data_nasc = ?, adm = ? WHERE id = ?"
                 );
-                $upd->bind_param("sssssii", $ed_user, $senha_padrao, $ed_nome, $ed_cpf, $ed_nasc, $ed_adm, $ed_id);
+                $upd->bind_param("sssssii", $ed_user, $senha_hash, $ed_nome, $ed_cpf, $ed_nasc, $ed_adm, $ed_id);
             } else {
                 // Mantém a senha atual
                 $upd = $conexao->prepare(
@@ -252,6 +269,15 @@
                 $cadastro_erro = false;
         }
     }
+
+    /* -------- Senha inicial recém-gerada: mostra ao admin uma vez -------- */
+    if (!$cadastro_erro && !empty($_SESSION['senha_inicial'])
+        && ((isset($_GET['cadastro']) && $_GET['cadastro'] === 'ok')
+            || (isset($_GET['edicao']) && $_GET['edicao'] === 'ok'))) {
+        $cadastro_msg .= ' Senha inicial do aluno: ' . $_SESSION['senha_inicial']
+            . ' — anote e entregue a ele. O aluno vai trocá-la no primeiro acesso.';
+    }
+    unset($_SESSION['senha_inicial']);
 
     /* -------- Filtro de busca por nome/usuário (opcional) -------- */
     $busca = isset($_GET['busca']) ? trim($_GET['busca']) : '';
@@ -728,7 +754,7 @@
 
                 <div class="campo-check">
                     <input type="checkbox" id="e_resetar_senha" name="resetar_senha" value="1">
-                    <label for="e_resetar_senha">Voltar a senha para 123. O aluno terá que trocá-la no próximo login.</label>
+                    <label for="e_resetar_senha">Gerar uma nova senha para o aluno (mostrada após salvar). Ele terá que trocá-la no próximo login.</label>
                 </div>
 
                 <div class="campo">

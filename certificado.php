@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     /* -------- Proteção: precisa estar logado E ser administrador -------- */
     if (!isset($_SESSION['aluno_id'])) {

@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/lib_sessao.php';
 include_once('lib_csrf.php');
 $logado = isset($_SESSION['aluno_id']);
 // Detecta se o login falhou para reabrir o modal automaticamente

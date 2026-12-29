@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     /* -------- Proteção: só entra quem está logado -------- */
     if (!isset($_SESSION['aluno_id'])) {
@@ -29,7 +29,7 @@
                 $senha_erro_msg = 'As senhas digitadas não coincidem.';
                 break;
             case 'tamanho':
-                $senha_erro_msg = 'A nova senha deve ter pelo menos 4 caracteres.';
+                $senha_erro_msg = 'A nova senha deve ter pelo menos 6 caracteres.';
                 break;
             case 'padrao':
                 $senha_erro_msg = 'Escolha uma senha diferente da senha padrão (123).';

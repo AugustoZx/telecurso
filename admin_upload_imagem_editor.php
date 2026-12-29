@@ -6,7 +6,7 @@
  * (em vez de gravar a imagem em base64 dentro do HTML).
  */
 
-session_start();
+require_once __DIR__ . '/lib_sessao.php';
 include_once('lib_csrf.php');
 header('Content-Type: application/json');
 

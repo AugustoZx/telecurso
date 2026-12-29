@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     if (isset($_POST['submit']) && !empty($_POST['user']) && !empty($_POST['pass'])) {
 

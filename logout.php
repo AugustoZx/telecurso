@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     // Limpa todos os dados da sessão
     $_SESSION = [];

@@ -1,5 +1,5 @@
 <?php
-    session_start();
+    require_once __DIR__ . '/lib_sessao.php';
 
     /* -------- Só quem está logado pode trocar a própria senha -------- */
     if (!isset($_SESSION['aluno_id'])) {
@@ -23,7 +23,7 @@
             exit;
         }
 
-        if (strlen($nova) < 4) {
+        if (strlen($nova) < 6) {
             header('Location: dashboard.php?senha_erro=tamanho');
             exit;
         }
