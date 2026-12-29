@@ -148,8 +148,6 @@
             grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
             gap: 32px 0;
             list-style: none;
-            overflow: hidden;
-            padding: 4px;
         }
 
         .caminho li { position: relative; }
