@@ -127,7 +127,14 @@ function upload_imagem_curso(array $arquivo) {
 function proteger_pasta_upload($dir_abs) {
     $htaccess = $dir_abs . '/.htaccess';
     if (!file_exists($htaccess)) {
-        file_put_contents($htaccess, "php_flag engine off\nAddHandler cgi-script .php .phtml .php3 .php4 .php5 .php7 .pl .py .cgi .asp\nOptions -Indexes -ExecCGI\n");
+        // Bloqueia execução de qualquer script nesta pasta, mas continua servindo
+        // imagens. Sem "php_flag" (quebra em hospedagens compartilhadas como a
+        // InfinityFree, causando erro 500 e imagens que não carregam).
+        $regras = "Options -Indexes\n"
+            . "<FilesMatch \"\\.(php|phtml|php3|php4|php5|php7|phps|pht|pl|py|cgi|asp|sh)\$\">\n"
+            . "    Require all denied\n"
+            . "</FilesMatch>\n";
+        file_put_contents($htaccess, $regras);
     }
     $indexHtml = $dir_abs . '/index.html';
     if (!file_exists($indexHtml)) {
