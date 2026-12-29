@@ -1,0 +1,35 @@
+# ============================================================
+# Seguranca do site - bloqueios de acesso pela web
+# Este arquivo so impede o download de arquivos internos e
+# esconde detalhes tecnicos. Nao altera nenhuma pagina nem o
+# funcionamento do site.
+# ============================================================
+
+# Nao listar o conteudo das pastas (uploads, img, etc.)
+Options -Indexes
+
+# Esconder os detalhes de erro do PHP (caminhos de pasta, trechos
+# de codigo). Os erros continuam gravados no log do Apache.
+<IfModule php_module>
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+
+# Nao anunciar a versao do PHP nos cabecalhos da resposta
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+</IfModule>
+
+# Bloquear backups do banco, configuracao e arquivos de projeto
+# (o site nunca serve esses arquivos; so o PHP os le internamente)
+<FilesMatch "\.(sql|md|lock|json|ya?ml|ini|dist|bak|sh|py)$">
+    Require all denied
+</FilesMatch>
+
+# Bloquear a pasta .git (codigo-fonte e historico) e a pasta sql
+# (scripts e backups, inclusive a subpasta backups)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule (^|/)\.git - [R=404,L]
+    RewriteRule ^sql/ - [R=404,L]
+</IfModule>
