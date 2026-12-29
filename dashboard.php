@@ -439,13 +439,13 @@
                 <div class="campo">
                     <label for="nova_senha">Nova senha</label>
                     <input type="password" id="nova_senha" name="nova_senha" autocomplete="new-password"
-                           placeholder="Digite a nova senha" minlength="4" required>
-                    <p class="campo-dica">Use pelo menos 4 letras ou números.</p>
+                           placeholder="Digite a nova senha" minlength="6" required>
+                    <p class="campo-dica">Use pelo menos 6 letras ou números.</p>
                 </div>
                 <div class="campo">
                     <label for="confirmar_senha">Confirmar nova senha</label>
                     <input type="password" id="confirmar_senha" name="confirmar_senha" autocomplete="new-password"
-                           placeholder="Repita a nova senha" minlength="4" required>
+                           placeholder="Repita a nova senha" minlength="6" required>
                 </div>
                 <button type="submit" class="btn">Salvar nova senha</button>
             </form>
