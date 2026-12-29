@@ -188,6 +188,15 @@
                 $upd->bind_param("ssssii", $ed_user, $ed_nome, $ed_cpf, $ed_nasc, $ed_adm, $ed_id);
             }
             $upd->execute();
+
+            // Se o admin editou o PRÓPRIO cadastro, atualiza a sessão para o
+            // nome e o usuário novos aparecerem na hora (saudação e menu lêem
+            // da sessão, definida no login).
+            if ($ed_id === (int)$_SESSION['aluno_id']) {
+                $_SESSION['aluno_nome'] = $ed_nome;
+                $_SESSION['aluno_user'] = $ed_user;
+            }
+
             header('Location: admin.php?edicao=ok');
             exit;
         }
