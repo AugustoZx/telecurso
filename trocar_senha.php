@@ -12,6 +12,8 @@
         && !empty($_POST['confirmar_senha'])) {
 
         include_once('config.php');
+        include_once('lib_csrf.php');
+        csrf_validar();
 
         $nova      = $_POST['nova_senha'];
         $confirma  = $_POST['confirmar_senha'];

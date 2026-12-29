@@ -15,6 +15,9 @@
     include_once('cursos.php');
     include_once('lib_upload.php');
     include_once('lib_html.php');
+    include_once('lib_csrf.php');
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') csrf_validar();
 
     /* -------- Helpers -------- */
 
@@ -666,13 +669,13 @@
             <li class="item modulo entra" style="--i: <?= $i ?>">
                 <div class="modulo-capa">
                 <div class="ordem">
-                    <form method="post">
+                    <form method="post"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="mover_curso">
                         <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
                         <input type="hidden" name="direcao" value="cima">
                         <button type="submit" class="btn-acao btn-mover" title="Mover para cima" aria-label="Mover <?= htmlspecialchars($c['nome']) ?> para cima" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
                     </form>
-                    <form method="post">
+                    <form method="post"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="mover_curso">
                         <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
                         <input type="hidden" name="direcao" value="baixo">
@@ -707,12 +710,13 @@
                         data-nota="<?= (int) $c['nota_minima_quiz'] ?>"
                         data-certifica="<?= (int) $c['certifica_conclusao'] ?>"
                         onclick="abrirModalEditarCurso(this)">Editar</button>
-                    <form method="post">
+                    <form method="post"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="toggle_ativo_curso">
                         <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
                         <button type="submit" class="btn-acao btn-toggle"><?= (int) $c['ativo'] === 1 ? 'Desativar' : 'Ativar' ?></button>
                     </form>
                     <form method="post" onsubmit="return confirm('Excluir o curso \'<?= htmlspecialchars(addslashes($c['nome'])) ?>\'? Essa ação não pode ser desfeita.');">
+                        <?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="excluir_curso">
                         <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
                         <button type="submit" class="btn-acao btn-excluir">Excluir</button>
@@ -731,7 +735,7 @@
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalCriarCurso')">Cancelar</button>
                 </div>
                 <p class="modal-sub">Depois de criar, use "Gerenciar conteúdo" para adicionar aulas e quiz.</p>
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data"><?php csrf_campo(); ?>
                     <input type="hidden" name="acao" value="criar_curso">
                     <div class="campo">
                         <label for="campo_1">Nome do curso</label>
@@ -774,7 +778,7 @@
                     <h2>Editar curso</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalEditarCurso')">Cancelar</button>
                 </div>
-                <form method="post" enctype="multipart/form-data">
+                <form method="post" enctype="multipart/form-data"><?php csrf_campo(); ?>
                     <input type="hidden" name="acao" value="editar_curso">
                     <input type="hidden" name="id" id="ec_id">
                     <div class="campo">
@@ -858,14 +862,14 @@
                 </div>
                 <?php if (!$tem_progresso): ?>
                 <div class="ordem">
-                    <form method="post">
+                    <form method="post"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="mover_aula">
                         <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
                         <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                         <input type="hidden" name="direcao" value="cima">
                         <button type="submit" class="btn-acao btn-mover" title="Mover para cima" aria-label="Mover a aula <?= $a['ordem'] ?> para cima" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
                     </form>
-                    <form method="post">
+                    <form method="post"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="mover_aula">
                         <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
                         <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
@@ -883,7 +887,7 @@
                         data-midia-arquivo="<?= htmlspecialchars((string) $a['midia_arquivo'], ENT_QUOTES) ?>"
                         onclick="abrirModalEditarAula(this)">Editar</button>
                     <?php if (!$tem_progresso): ?>
-                    <form method="post" onsubmit="return confirm('Excluir esta aula?');">
+                    <form method="post" onsubmit="return confirm('Excluir esta aula?');"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="excluir_aula">
                         <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
                         <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
@@ -921,7 +925,7 @@
                         data-enunciado="<?= htmlspecialchars($p['enunciado'], ENT_QUOTES) ?>"
                         data-opcoes='<?= htmlspecialchars(json_encode($p['opcoes']), ENT_QUOTES) ?>'
                         onclick="abrirModalEditarPergunta(this)">Editar</button>
-                    <form method="post" onsubmit="return confirm('Excluir esta pergunta?');">
+                    <form method="post" onsubmit="return confirm('Excluir esta pergunta?');"><?php csrf_campo(); ?>
                         <input type="hidden" name="acao" value="excluir_pergunta">
                         <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
                         <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
@@ -943,7 +947,7 @@
                     <h2>Nova aula</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalCriarAula')">Cancelar</button>
                 </div>
-                <form method="post" enctype="multipart/form-data" id="form-criar-aula">
+                <form method="post" enctype="multipart/form-data" id="form-criar-aula"><?php csrf_campo(); ?>
                     <input type="hidden" name="acao" value="criar_aula">
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <div class="campo">
@@ -972,7 +976,7 @@
                     <h2>Editar aula</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalEditarAula')">Cancelar</button>
                 </div>
-                <form method="post" enctype="multipart/form-data" id="form-editar-aula">
+                <form method="post" enctype="multipart/form-data" id="form-editar-aula"><?php csrf_campo(); ?>
                     <input type="hidden" name="acao" value="editar_aula">
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <input type="hidden" name="id" id="ea_id">
@@ -1010,7 +1014,7 @@
                     <h2 id="pg_titulo_modal">Nova pergunta</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalPergunta')">Cancelar</button>
                 </div>
-                <form method="post" id="form-pergunta">
+                <form method="post" id="form-pergunta"><?php csrf_campo(); ?>
                     <input type="hidden" name="acao" id="pg_acao" value="criar_pergunta">
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <input type="hidden" name="id" id="pg_id" value="0">
@@ -1139,7 +1143,7 @@
                 if (i >= files.length) return;
                 const formData = new FormData();
                 formData.append('imagem', files[i]);
-                fetch('admin_upload_imagem_editor.php', { method: 'POST', body: formData })
+                fetch('admin_upload_imagem_editor.php', { method: 'POST', body: formData, headers: { 'X-CSRF-Token': <?= json_encode(csrf_token()) ?> } })
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
                         if (data.url) {

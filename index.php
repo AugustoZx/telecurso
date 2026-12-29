@@ -1,5 +1,6 @@
 <?php
 session_start();
+include_once('lib_csrf.php');
 $logado = isset($_SESSION['aluno_id']);
 // Detecta se o login falhou para reabrir o modal automaticamente
 $erroLogin = isset($_GET['erro']) && $_GET['erro'] == '1';
@@ -555,7 +556,7 @@ $SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-
                     Usuário ou senha incorretos.
                 </div>
 
-                <form action="vLogin.php" method="POST">
+                <form action="vLogin.php" method="POST"><?php csrf_campo(); ?>
                     <div class="campo">
                         <label for="user">Usuário</label>
                         <input type="text" id="user" name="user" placeholder="Digite seu usuário"

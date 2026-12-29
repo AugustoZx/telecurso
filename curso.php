@@ -9,6 +9,7 @@
 
     include_once('config.php');
     include_once('cursos.php');
+    include_once('lib_csrf.php');
 
     $CURSOS = buscar_cursos_ativos($conexao);
 
@@ -20,6 +21,7 @@
     /* -------- Ação: marcar aula como concluída (POST) -------- */
     if ($_SERVER['REQUEST_METHOD'] === 'POST'
         && isset($_POST['concluir'], $_POST['curso'], $_POST['aula'])) {
+        csrf_validar();
 
         $curso_id = $_POST['curso'];
         $aula_num = (int) $_POST['aula'];
@@ -275,7 +277,7 @@
                         <?php endif; ?>
 
                         <!-- Concluir e ir para a próxima -->
-                        <form method="POST" action="curso.php">
+                        <form method="POST" action="curso.php"><?php csrf_campo(); ?>
                             <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
                             <input type="hidden" name="aula" value="<?= $aula_num ?>">
                             <button type="submit" name="concluir" class="btn">

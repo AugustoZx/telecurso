@@ -9,6 +9,7 @@
 
     include_once('config.php');
     include_once('cursos.php');
+    include_once('lib_csrf.php');
 
     $CURSOS    = buscar_cursos_ativos($conexao);
     $aluno_id  = $_SESSION['aluno_id'];
@@ -40,6 +41,7 @@
 
     /* -------- Correção do quiz (POST) -------- */
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['enviar_quiz'])) {
+        csrf_validar();
 
         $respostas = $_POST['resp'] ?? []; // resp[pergunta_id] = opcao_id
         $acertos   = 0;
@@ -238,7 +240,7 @@
                 <?php endfor; ?>
             </ol>
 
-            <form method="POST" action="quiz.php" id="form-quiz" autocomplete="off">
+            <form method="POST" action="quiz.php" id="form-quiz" autocomplete="off"><?php csrf_campo(); ?>
                 <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
 
                 <?php foreach ($perguntas as $i => $p): ?>

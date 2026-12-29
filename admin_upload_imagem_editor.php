@@ -7,6 +7,7 @@
  */
 
 session_start();
+include_once('lib_csrf.php');
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['aluno_id']) || empty($_SESSION['adm']) || (int) $_SESSION['adm'] !== 1) {
@@ -15,6 +16,7 @@ if (!isset($_SESSION['aluno_id']) || empty($_SESSION['adm']) || (int) $_SESSION[
     exit;
 }
 
+csrf_validar();
 include_once('lib_upload.php');
 
 if (empty($_FILES['imagem']['name'])) {

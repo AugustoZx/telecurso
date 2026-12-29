@@ -14,6 +14,9 @@
 
     include_once('config.php');
     include_once('cursos.php');
+    include_once('lib_csrf.php');
+
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') csrf_validar();
 
     $CURSOS = buscar_cursos_ativos($conexao);
 
@@ -624,6 +627,7 @@
 
                                     <form method="post" action="admin.php" class="form-excluir"
                                         onsubmit="return confirmarExclusao('<?= htmlspecialchars(addslashes($aluno['nome']), ENT_QUOTES) ?>');">
+                                        <?php csrf_campo(); ?>
                                         <input type="hidden" name="acao" value="excluir">
                                         <input type="hidden" name="id" value="<?= (int)$aluno['id'] ?>">
                                         <button type="submit" class="btn-acao btn-excluir" title="Excluir aluno">Excluir aluno</button>
@@ -653,7 +657,7 @@
                 <p class="msg-feedback erro" role="alert"><?= htmlspecialchars($cadastro_msg) ?></p>
             <?php endif; ?>
 
-            <form method="post" action="admin.php">
+            <form method="post" action="admin.php"><?php csrf_campo(); ?>
                 <input type="hidden" name="acao" value="cadastrar">
 
                 <div class="campo">
@@ -708,7 +712,7 @@
             </div>
             <p class="modal-sub">Altere os dados do aluno abaixo.</p>
 
-            <form method="post" action="admin.php">
+            <form method="post" action="admin.php"><?php csrf_campo(); ?>
                 <input type="hidden" name="acao" value="editar">
                 <input type="hidden" name="id" id="e_id">
 
@@ -759,7 +763,7 @@
             </div>
             <p class="modal-sub">Aluno: <strong id="r_nome"></strong></p>
 
-            <form method="post" action="admin.php" id="formResetar">
+            <form method="post" action="admin.php" id="formResetar"><?php csrf_campo(); ?>
                 <input type="hidden" name="acao" value="resetar_progresso">
                 <input type="hidden" name="id" id="r_id">
 

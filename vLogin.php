@@ -4,6 +4,8 @@
     if (isset($_POST['submit']) && !empty($_POST['user']) && !empty($_POST['pass'])) {
 
         include_once('config.php');
+        include_once('lib_csrf.php');
+        csrf_validar();
 
         $user = trim($_POST['user']);
         $pass = $_POST['pass'];

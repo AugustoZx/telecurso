@@ -9,6 +9,7 @@
 
     include_once('config.php');
     include_once('cursos.php');
+    include_once('lib_csrf.php');
 
     $CURSOS = buscar_cursos_ativos($conexao);
 
@@ -434,7 +435,7 @@
 
             <div class="erro-msg <?= $senha_erro_msg !== '' ? 'visivel' : '' ?>" role="alert"><?= htmlspecialchars($senha_erro_msg) ?></div>
 
-            <form action="trocar_senha.php" method="POST">
+            <form action="trocar_senha.php" method="POST"><?php csrf_campo(); ?>
                 <div class="campo">
                     <label for="nova_senha">Nova senha</label>
                     <input type="password" id="nova_senha" name="nova_senha" autocomplete="new-password"
