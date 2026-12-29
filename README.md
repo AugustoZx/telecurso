@@ -1,109 +1,101 @@
-# Nome do projeto
+# Telecurso
 
-![GitHub repo size](https://img.shields.io/github/repo-size/iuricode/README-template?style=for-the-badge)
-![GitHub language count](https://img.shields.io/github/languages/count/iuricode/README-template?style=for-the-badge)
-![GitHub forks](https://img.shields.io/github/forks/iuricode/README-template?style=for-the-badge)
-![Bitbucket open issues](https://img.shields.io/bitbucket/issues/iuricode/README-template?style=for-the-badge)
-![Bitbucket open pull requests](https://img.shields.io/bitbucket/pr-raw/iuricode/README-template?style=for-the-badge)
+Site de cursos de informática do Telecentro da Obra Social Dom Bosco (Itaquera, São Paulo). Foi pensado para quem está começando do zero: textos grandes, aulas passo a passo e um módulo de cada vez.
 
-<img src="img/preview_site.jpg" alt="Exemplo imagem">
+![Página inicial do site](img/preview_site.jpg)
 
-> Site focado para cursos / estudos
+![Painel do aluno, com o módulo atual e o caminho das aulas](img/preview_painel.jpg)
 
-### Ajustes e melhorias
+## Funcionalidades
 
-O projeto ainda está em desenvolvimento e as próximas atualizações serão voltadas para as seguintes tarefas:
+**Aluno**
 
-- [x] Cadastro / Login / CRUD
-- [x] Progresso de Curso
-- [x] Emissão de Certificado
-- [ ] Auto exclusão do usuário ao ficar muito tempo sem logar
-- [ ] Painel para montar e organizar aulas
+- Painel com o módulo atual, a próxima aula e o progresso no curso
+- Aulas com texto, imagens e vídeo
+- Quiz no fim do módulo, com uma pergunta por vez e ordem sorteada a cada tentativa
+- O próximo módulo só abre depois de concluir as aulas e passar no quiz
+- Troca de senha obrigatória no primeiro acesso
 
-<!--
-## 💻 Pré-requisitos
+**Administração**
 
-Antes de começar, verifique se você atendeu aos seguintes requisitos:
+- Cadastro, edição, busca e exclusão de alunos
+- Progresso de cada aluno por módulo, com opção de resetar as aulas ou só o quiz
+- Criação e organização de módulos, aulas e perguntas, com editor de texto
+- Nota mínima do quiz definida em cada módulo
+- Certificado de conclusão em PDF
 
-- Você instalou a versão mais recente de `<linguagem / dependência / requeridos>`
-- Você tem uma máquina `<Windows / Linux / Mac>`. Indique qual sistema operacional é compatível / não compatível.
-- Você leu `<guia / link / documentação_relacionada_ao_projeto>`.
+## Tecnologias
 
-## 🚀 Instalando <nome_do_projeto>
+- PHP e MySQL/MariaDB, sem framework
+- HTML, CSS e JavaScript puros
+- [Quill](https://quilljs.com/) no editor das aulas
+- [FPDF](http://www.fpdf.org/) nos certificados
 
-Para instalar o <nome_do_projeto>, siga estas etapas:
+As duas bibliotecas já estão no repositório, então não é preciso rodar o Composer.
 
-Linux e macOS:
+## Como instalar
 
-```
-<comando_de_instalação>
-```
+Você precisa do [XAMPP](https://www.apachefriends.org/pt_br/index.html). O projeto é desenvolvido com PHP 8.2 e MariaDB 10.4.
 
-Windows:
+1. Baixe o projeto dentro da pasta `htdocs` do XAMPP:
 
-```
-<comando_de_instalação>
-```
+   ```bash
+   cd C:\xampp\htdocs
+   git clone https://github.com/AugustoZx/telecurso.git
+   ```
 
-## ☕ Usando <nome_do_projeto>
+2. No painel do XAMPP, ligue o **Apache** e o **MySQL**.
+3. Abra o [phpMyAdmin](http://localhost/phpmyadmin) e crie um banco chamado `curso_tele`, com o agrupamento `utf8mb4_general_ci`.
+4. Com o banco selecionado, vá em **Importar** e escolha o arquivo `sql/curso_tele.sql`.
+5. Se o seu MySQL tiver outro usuário ou senha, ajuste o `config.php`.
+6. Acesse <http://localhost/telecurso>.
 
-Para usar <nome_do_projeto>, siga estas etapas:
+### Primeiro acesso
 
-```
-<exemplo_de_uso>
-```
+| Usuário | Senha |
+| --- | --- |
+| `adm_teste` | `123` |
 
-Adicione comandos de execução e exemplos que você acha que os usuários acharão úteis. Forneça uma referência de opções para pontos de bônus!
+O site pede uma senha nova logo no primeiro login. Essa conta é de administrador: troque a senha antes de liberar o site para outras pessoas.
 
-## 📫 Contribuindo para <nome_do_projeto>
+### O que vem no banco
 
-Para contribuir com <nome_do_projeto>, siga estas etapas:
+O arquivo SQL cria os três módulos (Informática Básica, Microsoft Word e Microsoft Excel) e duas aulas de exemplo. As imagens dessas aulas não fazem parte do repositório, por isso aparecem quebradas em uma instalação nova. As outras aulas e as perguntas do quiz são cadastradas em **Conteúdo**, no menu do administrador.
 
-1. Bifurque este repositório.
-2. Crie um branch: `git checkout -b <nome_branch>`.
-3. Faça suas alterações e confirme-as: `git commit -m '<mensagem_commit>'`
-4. Envie para o branch original: `git push origin <nome_do_projeto> / <local>`
-5. Crie a solicitação de pull.
+Para levar um site já em uso para outro computador, copie também:
 
-Como alternativa, consulte a documentação do GitHub em [como criar uma solicitação pull](https://help.github.com/en/github/collaborating-with-issues-and-pull-requests/creating-a-pull-request).
+- o banco de dados, exportado pelo phpMyAdmin
+- a pasta `uploads`, com as imagens e os vídeos
+- a pasta `certificados`, com os PDFs já emitidos
 
-## 🤝 Colaboradores
+O banco e os certificados têm dados pessoais dos alunos. Não envie esses arquivos para o GitHub.
 
-Agradecemos às seguintes pessoas que contribuíram para este projeto:
+## Estrutura
 
-<table>
-  <tr>
-    <td align="center">
-      <a href="#" title="defina o título do link">
-        <img src="https://avatars3.githubusercontent.com/u/31936044" width="100px;" alt="Foto do Iuri Silva no GitHub"/><br>
-        <sub>
-          <b>Iuri Silva</b>
-        </sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="#" title="defina o título do link">
-        <img src="https://s2.glbimg.com/FUcw2usZfSTL6yCCGj3L3v3SpJ8=/smart/e.glbimg.com/og/ed/f/original/2019/04/25/zuckerberg_podcast.jpg" width="100px;" alt="Foto do Mark Zuckerberg"/><br>
-        <sub>
-          <b>Mark Zuckerberg</b>
-        </sub>
-      </a>
-    </td>
-    <td align="center">
-      <a href="#" title="defina o título do link">
-        <img src="https://miro.medium.com/max/360/0*1SkS3mSorArvY9kS.jpg" width="100px;" alt="Foto do Steve Jobs"/><br>
-        <sub>
-          <b>Steve Jobs</b>
-        </sub>
-      </a>
-    </td>
-  </tr>
-</table>
+| Caminho | O que é |
+| --- | --- |
+| `index.php` | Página inicial e login |
+| `dashboard.php` | Painel do aluno |
+| `curso.php`, `quiz.php` | Aula e quiz |
+| `admin.php` | Gestão dos alunos |
+| `admin_cursos.php` | Gestão de módulos, aulas e perguntas |
+| `certificado.php` | Geração do certificado em PDF |
+| `cursos.php` | Consulta dos cursos e regras de progresso e bloqueio |
+| `menu.php` | Menu das telas internas |
+| `config.php` | Conexão com o banco |
+| `css/app.css`, `js/app.js` | Estilos e scripts comuns |
+| `sql/` | Criação do banco e scripts de manutenção |
 
-## 😄 Seja um dos contribuidores
+O arquivo `sql/reset_db` apaga **todos** os dados, inclusive alunos e aulas. Use só se quiser começar do zero.
 
-Quer fazer parte desse projeto? Clique [AQUI](CONTRIBUTING.md) e leia como contribuir.
+## Próximos passos
 
-## 📝 Licença
+- [x] Cadastro, login e gestão de alunos
+- [x] Progresso do curso
+- [x] Emissão de certificado
+- [x] Painel para montar e organizar aulas
+- [ ] Exclusão automática de usuários que ficam muito tempo sem entrar
 
-Esse projeto está sob licença. Veja o arquivo [LICENÇA](LICENSE.md) para mais detalhes.
+## Autor
+
+Feito por [AugustoZx](https://github.com/AugustoZx).
