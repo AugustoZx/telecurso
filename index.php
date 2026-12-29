@@ -11,6 +11,28 @@ $SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Descrição para buscadores (Google etc.) -->
+    <meta name="description" content="Cursos gratuitos de informática do Telecentro da Obra Social Dom Bosco, em Itaquera (SP). Aprenda a usar o computador, o Word e o Excel do zero, com aulas passo a passo.">
+
+    <!-- Cartão de pré-visualização ao compartilhar o link (WhatsApp, Discord, Facebook...) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Obra Social Dom Bosco">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="https://telecurso.freedev.app/">
+    <meta property="og:title" content="Curso Telecentro">
+    <meta property="og:description" content="Aprenda a usar o computador desde o começo: informática básica, Word e Excel, em aulas passo a passo e gratuitas.">
+    <meta property="og:image" content="https://telecurso.freedev.app/img/preview_site.jpg">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="728">
+    <meta property="og:image:alt" content="Site do Curso Telecentro da Obra Social Dom Bosco">
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Curso Telecentro">
+    <meta name="twitter:description" content="Informática básica, Word e Excel em aulas passo a passo e gratuitas.">
+    <meta name="twitter:image" content="https://telecurso.freedev.app/img/preview_site.jpg">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
