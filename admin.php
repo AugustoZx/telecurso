@@ -113,8 +113,9 @@
                 $ins->bind_param("sssssi", $novo_user, $novo_pass, $novo_nome, $novo_cpf, $novo_nasc, $novo_adm);
 
                 if ($ins->execute()) {
-                    // Guarda a senha inicial para mostrá-la ao admin na próxima página
+                    // Guarda usuário e senha inicial para mostrá-los ao admin na próxima página
                     $_SESSION['senha_inicial'] = $senha_inicial;
+                    $_SESSION['user_inicial']  = $novo_user;
                     // Redireciona (padrão PRG) para evitar reenvio do formulário
                     header('Location: admin.php?cadastro=ok');
                     exit;
@@ -164,6 +165,7 @@
                 $senha_inicial = gerar_senha_inicial();
                 $senha_hash = password_hash($senha_inicial, PASSWORD_DEFAULT);
                 $_SESSION['senha_inicial'] = $senha_inicial;
+                $_SESSION['user_inicial']  = $ed_user;
                 $upd = $conexao->prepare(
                     "UPDATE alunos SET user = ?, pass = ?, trocar_senha = 1, nome = ?, cpf = ?, data_nasc = ?, adm = ? WHERE id = ?"
                 );
@@ -270,14 +272,16 @@
         }
     }
 
-    /* -------- Senha inicial recém-gerada: mostra ao admin uma vez -------- */
+    /* -------- Dados de acesso recém-gerados: mostra ao admin uma vez -------- */
+    $aluno_cred_user  = '';
+    $aluno_cred_senha = '';
     if (!$cadastro_erro && !empty($_SESSION['senha_inicial'])
         && ((isset($_GET['cadastro']) && $_GET['cadastro'] === 'ok')
             || (isset($_GET['edicao']) && $_GET['edicao'] === 'ok'))) {
-        $cadastro_msg .= ' Senha inicial do aluno: ' . $_SESSION['senha_inicial']
-            . ' — anote e entregue a ele. O aluno vai trocá-la no primeiro acesso.';
+        $aluno_cred_user  = $_SESSION['user_inicial'] ?? '';
+        $aluno_cred_senha = $_SESSION['senha_inicial'];
     }
-    unset($_SESSION['senha_inicial']);
+    unset($_SESSION['senha_inicial'], $_SESSION['user_inicial']);
 
     /* -------- Filtro de busca por nome/usuário (opcional) -------- */
     $busca = isset($_GET['busca']) ? trim($_GET['busca']) : '';
@@ -447,6 +451,15 @@
         .vazio { padding: 48px 24px; text-align: center; }
         .aviso-senha-padrao { margin-bottom: 20px; padding: 14px 18px; border-radius: var(--raio-p); background-color: var(--azul-suave); font-size: 17px; line-height: 1.45; }
 
+        .dados-aluno { margin-bottom: 20px; padding: 16px 18px; border-radius: var(--raio-p); background-color: var(--azul-suave); font-size: 17px; line-height: 1.5; }
+        .dados-aluno-titulo { margin: 0 0 12px; }
+        .dados-aluno-linhas { display: flex; flex-wrap: wrap; gap: 6px 32px; margin-bottom: 14px; }
+        .dados-aluno-linhas span { color: #555; }
+        .dados-aluno-linhas strong { font-size: 21px; letter-spacing: 0.5px; }
+        .btn-copiar-dados { cursor: pointer; border: none; border-radius: var(--raio-p); padding: 11px 20px; font-size: 16px; font-weight: 700; background-color: var(--azul); color: #fff; transition: background-color 0.2s; }
+        .btn-copiar-dados:hover { background-color: var(--vermelho); }
+        .btn-copiar-dados.copiado { background-color: var(--verde); }
+
         /* Em telas menores cada aluno vira um cartão, sem rolagem lateral */
         @media (max-width: 1180px) {
             .tabela-wrap { background: none; }
@@ -529,6 +542,41 @@
         <!-- Resultado da última ação (erros do cadastro aparecem dentro da janela de cadastro) -->
         <?php if ($cadastro_msg !== '' && !$abrir_modal): ?>
             <p class="msg-feedback <?= $cadastro_erro ? 'erro' : 'ok' ?>" role="status"><?= htmlspecialchars($cadastro_msg) ?></p>
+        <?php endif; ?>
+
+        <!-- Dados de acesso do aluno recém-gerados (mostrados uma única vez) -->
+        <?php if ($aluno_cred_user !== '' || $aluno_cred_senha !== ''): ?>
+            <div class="dados-aluno" role="status">
+                <p class="dados-aluno-titulo">Aqui estão os dados de acesso do aluno. Anote ou copie e entregue a ele &mdash; no primeiro acesso ele vai criar a própria senha.</p>
+                <div class="dados-aluno-linhas">
+                    <div><span>Usuário:</span> <strong><?= htmlspecialchars($aluno_cred_user) ?></strong></div>
+                    <div><span>Senha:</span> <strong><?= htmlspecialchars($aluno_cred_senha) ?></strong></div>
+                </div>
+                <button type="button" class="btn-copiar-dados"
+                    data-copia="<?= htmlspecialchars('Usuário: ' . $aluno_cred_user . '   Senha: ' . $aluno_cred_senha, ENT_QUOTES) ?>"
+                    onclick="copiarDadosAluno(this)">Copiar usuário e senha</button>
+            </div>
+            <script>
+            function copiarDadosAluno(btn) {
+                var txt = btn.getAttribute('data-copia') || '';
+                if (!btn.getAttribute('data-label')) { btn.setAttribute('data-label', btn.textContent); }
+                function feito() {
+                    btn.textContent = 'Copiado!';
+                    btn.classList.add('copiado');
+                    setTimeout(function () { btn.textContent = btn.getAttribute('data-label'); btn.classList.remove('copiado'); }, 2000);
+                }
+                function manual() {
+                    var ta = document.createElement('textarea');
+                    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+                    document.body.appendChild(ta); ta.focus(); ta.select();
+                    try { document.execCommand('copy'); feito(); } catch (e) { window.prompt('Copie os dados abaixo:', txt); }
+                    document.body.removeChild(ta);
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(txt).then(feito, manual);
+                } else { manual(); }
+            }
+            </script>
         <?php endif; ?>
 
         <!-- Busca -->
@@ -699,8 +747,9 @@
                 </div>
 
                 <div class="aviso-senha-padrao">
-                    A senha inicial deste aluno será <strong>123</strong>. Ele será obrigado a
-                    trocá-la no primeiro acesso.
+                    A senha inicial será <strong>gerada automaticamente</strong> ao concluir o
+                    cadastro e aparecerá aqui para você anotar. O aluno vai criar a própria senha
+                    no primeiro acesso.
                 </div>
 
                 <div class="campo">
