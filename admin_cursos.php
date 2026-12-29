@@ -399,11 +399,24 @@
                 if ($direcao === 'baixo' && $idx < count($lista) - 1) $vizinho = $lista[$idx + 1];
 
                 if ($vizinho !== null) {
-                    $stmt = $conexao->prepare("UPDATE aulas SET ordem = ? WHERE id = ?");
-                    $stmt->bind_param("ii", $vizinho['ordem'], $id);
-                    $stmt->execute();
-                    $stmt->bind_param("ii", $lista[$idx]['ordem'], $vizinho['id']);
-                    $stmt->execute();
+                    /* O banco não aceita duas aulas do mesmo curso com a mesma ordem.
+                       Por isso a aula sai para uma posição provisória, a vizinha ocupa
+                       o lugar dela e só então a aula vai para o lugar da vizinha. */
+                    $provisoria = -$id;
+                    $conexao->begin_transaction();
+                    try {
+                        $stmt = $conexao->prepare("UPDATE aulas SET ordem = ? WHERE id = ?");
+                        $stmt->bind_param("ii", $provisoria, $id);
+                        $stmt->execute();
+                        $stmt->bind_param("ii", $lista[$idx]['ordem'], $vizinho['id']);
+                        $stmt->execute();
+                        $stmt->bind_param("ii", $vizinho['ordem'], $id);
+                        $stmt->execute();
+                        $conexao->commit();
+                    } catch (Exception $e) {
+                        $conexao->rollback();
+                        flash('erro', 'Não foi possível mudar a ordem das aulas.');
+                    }
                 }
             }
             header('Location: admin_cursos.php?curso_id=' . $curso_id);
@@ -545,327 +558,174 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+    <link rel="stylesheet" href="css/app.css?v=<?= filemtime(__DIR__ . '/css/app.css') ?>">
     <link rel="stylesheet" href="libs/quill/quill.snow.css">
     <link rel="shortcut icon" type="imagex/png" href="https://salesianossp.org.br/ositaquera/wp-content/uploads/2024/03/wp-favicon-pvi-os-150x150.webp">
     <title>Gerenciar Conteúdo</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Roboto', sans-serif; color: #193e8f; }
-        body { background-color: #eee; }
+        .vazio { padding: 48px 24px; border-radius: var(--raio-g); background-color: #fff; text-align: center; }
+        .lista { list-style: none; display: grid; gap: 12px; }
+        .etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .ordem { flex: none; display: flex; gap: 6px; }
+        .btn-mover { width: 44px; padding: 0; }
+        .grupo-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
 
-        nav {
-            position: fixed; top: 0; left: 50%; transform: translateX(-50%);
-            width: 100%; max-width: 100%; z-index: 1000;
-            display: flex; align-items: center; justify-content: space-around;
-            padding: 16px 40px; background-color: transparent;
-            transition: max-width 0.4s ease, padding 0.4s ease, top 0.4s ease,
-                        background-color 0.4s ease, backdrop-filter 0.4s ease,
-                        border-radius 0.4s ease, box-shadow 0.4s ease;
-        }
-        nav.scrolled {
-            top: 14px; max-width: 1200px; padding: 10px 32px;
-            background-color: rgba(255, 255, 255, 0.6);
-            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
-            border-radius: 9999px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-        }
-        .logo img { width: 150px; display: block; transition: width 0.4s ease; }
-        nav.scrolled .logo img { width: 120px; }
-        .elem ul { display: flex; gap: 25px; }
-        .elem ul a { text-decoration: none; font-weight: bold; }
-        .elem ul a li { list-style: none; transition: color 0.3s ease; }
-        .elem ul a li:hover { color: #ea3e44; }
+        /* ===================== MÓDULOS: um cartão para cada ===================== */
+        .lista-modulos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; }
 
-        /* ===== Dropdown ADMIN ===== */
-        .elem ul li.dropdown { list-style: none; position: relative; }
-        .dropdown-toggle {
-            display: inline-flex; align-items: center; gap: 4px;
-            font-weight: bold; cursor: pointer; transition: color 0.3s ease;
-        }
-        .dropdown-toggle .seta { font-size: 11px; transition: transform 0.2s ease; }
-        .dropdown-toggle:hover { color: #ea3e44; }
-        .dropdown.aberto .dropdown-toggle { color: #ea3e44; }
-        .dropdown.aberto .dropdown-toggle .seta { transform: rotate(180deg); }
-        .dropdown .dropdown-menu {
-            position: absolute; top: calc(100% + 16px); left: 50%; transform: translateX(-50%);
-            background-color: #ffffff; border-radius: 12px;
-            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
-            padding: 8px; min-width: 200px; display: none; z-index: 1100;
-        }
-        .dropdown.aberto .dropdown-menu { display: block; }
-        .dropdown-menu li { list-style: none; }
-        .dropdown-menu li a {
-            display: block; padding: 10px 14px; border-radius: 8px;
-            font-size: 14px; font-weight: bold; text-decoration: none; color: #193e8f;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-        .dropdown-menu li a:hover { background-color: #f2f5fc; color: #ea3e44; }
-        .dropdown-menu li a.ativo { background-color: #eef4ff; }
+        .item.modulo { display: grid; grid-template-rows: auto 1fr auto; border-radius: var(--raio-g); background-color: #fff; overflow: hidden; }
+        .modulo-capa { position: relative; display: grid; place-items: center; height: 210px; background-color: #dde6fa; }
+        .modulo-capa .ordem { position: absolute; top: 16px; right: 16px; }
+        .modulo-capa .btn-mover { background-color: #fff; }
+        .modulo-capa .btn-mover:hover { background-color: var(--azul); }
+        .modulo-capa .btn-mover:disabled, .modulo-capa .btn-mover:disabled:hover { background-color: #eef1f8; }
+        .item-img { width: 132px; height: 132px; object-fit: contain; transition: transform 0.6s var(--suave); }
+        .item.modulo:hover .item-img { transform: scale(1.08) rotate(-2deg); }
+        .item.modulo .item-texto { padding: 24px 26px 0; }
+        .item-texto h2 { font-size: 25px; }
+        .item-texto p { margin-top: 4px; color: var(--texto-2); font-size: 17px; line-height: 1.4; }
+        .item.modulo .grupo-botoes { padding: 22px 26px 26px; }
+        .btn-gerenciar { flex: 1 0 100%; min-height: 52px; background-color: var(--azul); color: #fff; font-size: 18px; }
+        .btn-gerenciar:hover { background-color: var(--vermelho); }
 
-        .b_login {
-            padding: 10px 30px; background-color: #193e8f; font-size: 17px; border: none;
-            border-radius: 25px; color: #eee; font-weight: bold; text-decoration: none;
-            transition: background-color 0.5s ease, padding 0.4s ease;
-        }
-        .b_login:hover { background-color: #ea3e44; }
-        nav.scrolled .b_login { padding: 8px 26px; }
+        /* ===================== UM MÓDULO: abas Aulas e Quiz ===================== */
+        .abas { display: none; gap: 6px; width: fit-content; margin-bottom: 28px; padding: 6px; border-radius: 999px; background-color: #fff; }
+        .com-abas .abas { display: flex; }
+        .abas button { padding: 12px 28px; border: none; border-radius: 999px; background: none; color: var(--azul); font-weight: 700; cursor: pointer; transition: background-color 0.3s, color 0.3s; }
+        .abas button:hover { background-color: var(--azul-claro); }
+        .abas button[aria-selected="true"] { background-color: var(--azul); color: #fff; }
+        .com-abas .parte { display: none; }
+        .com-abas .parte.visivel { display: block; animation: entrar 0.45s var(--suave) both; }
 
-        main { max-width: 1100px; margin: 0 auto; padding: 110px 16px 60px; }
+        .secao-titulo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+        .parte + .parte .secao-titulo { margin-top: 40px; }
+        .com-abas .parte .secao-titulo { margin-top: 0; }
+        .secao-titulo h2 { font-size: 30px; font-weight: 800; }
 
-        .saudacao { margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-        .saudacao h1 { font-size: 34px; color: #193e8f; }
-        .saudacao p { color: #333; font-size: 16px; margin-top: 6px; }
-        .breadcrumb { font-size: 14px; color: #777; margin-bottom: 10px; }
-        .breadcrumb a { color: #193e8f; text-decoration: none; }
-        .breadcrumb a:hover { color: #ea3e44; }
+        .linha { display: flex; align-items: center; gap: 20px; padding: 16px 20px; border-radius: var(--raio-m); background-color: #fff; }
+        .linha .item-num { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background-color: var(--azul-claro); color: var(--azul); font-weight: 700; }
+        .linha .item-texto { flex: 1; min-width: 0; }
+        .linha h3 { font-size: 19px; line-height: 1.35; letter-spacing: 0; overflow-wrap: anywhere; }
 
-        .btn-cadastrar, .btn-acao, .btn-salvar, .btn-buscar {
-            font-family: 'Roboto', sans-serif; cursor: pointer; border: none;
-        }
-        .btn-cadastrar {
-            background: #193e8f; color: #fff; padding: 12px 22px; border-radius: 8px;
-            font-size: 15px; font-weight: 500;
-        }
-        .btn-cadastrar:hover { background: #142f6d; }
-
-        .msg-feedback { padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; font-weight: bold; }
-        .msg-feedback.ok  { background: #e3f6e9; color: #1f7a44; }
-        .msg-feedback.erro{ background-color: #fdeaea; color: #ea3e44; border: 1px solid #f5c6c8; }
-
-        .aviso-progresso {
-            background: #fff4e5; border: 1px solid #ffcf99; color: #8a4b00;
-            padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-size: 14px;
-        }
-
-        .tabela-wrap { background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow-x: auto; margin-bottom: 32px; }
-        .tabela-admin { width: 100%; border-collapse: collapse; min-width: 640px; }
-        .tabela-admin th, .tabela-admin td { padding: 14px 16px; text-align: left; border-bottom: 1px solid #eee; vertical-align: middle; }
-        .tabela-admin thead th { background: #193e8f; color: #fff; font-weight: 500; font-size: 14px; }
-        .tabela-admin tbody tr:hover { background: #f5f7fb; }
-        .col-centro { text-align: center; }
-
-        .thumb-curso { width: 44px; height: 44px; object-fit: contain; background: #f2f5fc; border-radius: 8px; padding: 4px; }
-        .nome-curso { font-weight: 500; color: #222; }
-
-        .badge { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; }
-        .badge.ativo { background: #e3f6e9; color: #1f7a44; }
-        .badge.inativo { background: #eee; color: #888; }
-        .badge.midia-nenhuma { background: #eee; color: #888; }
-        .badge.midia-imagem { background: #eaf1ff; color: #193e8f; }
-        .badge.midia-video { background: #fdeee0; color: #b4590c; }
-
-        .grupo-botoes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-        .btn-acao {
-            padding: 5px 10px; border-radius: 5px; font-size: 12px; font-weight: 500;
-            color: #fff; transition: background .2s ease; text-decoration: none; display: inline-block;
-        }
-        .btn-editar { background: #2d6cdf; } .btn-editar:hover { background: #2457b8; }
-        .btn-excluir { background: #c53434; } .btn-excluir:hover { background: #a12626; }
-        .btn-mover { background: #8a97b3; padding: 5px 9px; } .btn-mover:hover { background: #6f7ba0; }
-        .btn-gerenciar { background: #193e8f; } .btn-gerenciar:hover { background: #142f6d; }
-        .btn-toggle { background: #7a8699; } .btn-toggle:hover { background: #626c7d; }
-        .form-inline { display: inline; margin: 0; }
-
-        .secao-titulo { display: flex; align-items: center; justify-content: space-between; margin: 30px 0 16px; flex-wrap: wrap; gap: 10px; }
-        .secao-titulo h2 { font-size: 22px; }
-
-        .vazio { padding: 30px; text-align: center; color: #888; }
-
-        /* ===== Modais (mesmo padrão do admin.php) ===== */
-        .modal-overlay {
-            display: none; position: fixed; inset: 0; z-index: 2000; align-items: center; justify-content: center;
-            padding: 20px; background-color: rgba(25, 62, 143, 0.25);
-            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            opacity: 0; transition: opacity 0.3s ease;
-        }
-        .modal-overlay.aberto { display: flex; opacity: 1; }
-        .modal-box {
-            background-color: #ffffff; width: 100%; max-width: 560px; border-radius: 20px;
-            padding: 40px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3); max-height: 90vh; overflow-y: auto;
-            transform: translateY(20px) scale(0.98); transition: transform 0.3s ease;
-        }
-        .modal-overlay.aberto .modal-box { transform: translateY(0) scale(1); }
-        .modal-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-        .modal-box h2 { margin: 0; font-size: 24px; font-weight: 800; color: #193e8f; }
-        .modal-box .modal-sub { margin: 0 0 22px; font-size: 14px; color: #666; }
-        .btn-fechar-modal {
-            display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; font-size: 13px; font-weight: bold;
-            color: #193e8f; background-color: #eef1f8; border: none; border-radius: 9999px; cursor: pointer;
-        }
-        .btn-fechar-modal:hover { background-color: #dfe4f2; }
-        .modal-box label { display: block; font-size: 13px; font-weight: bold; color: #193e8f; margin-bottom: 6px; }
-        .modal-box .campo { margin-bottom: 16px; }
-        .modal-box input[type="text"], .modal-box input[type="number"], .modal-box input[type="file"],
-        .modal-box select, .modal-box textarea {
-            width: 100%; padding: 12px 14px; font-size: 15px; color: #193e8f; background-color: #f4f6fb;
-            border: 1px solid #dfe4f2; border-radius: 10px; outline: none; font-family: 'Roboto', sans-serif;
-        }
-        .modal-box textarea { min-height: 140px; resize: vertical; }
-        .editor-conteudo { background-color: #f4f6fb; border: 1px solid #dfe4f2; border-radius: 10px; overflow: hidden; }
-        .editor-conteudo .ql-toolbar { border: none; border-bottom: 1px solid #dfe4f2; font-family: 'Roboto', sans-serif; }
-        .editor-conteudo .ql-container { border: none; font-family: 'Roboto', sans-serif; font-size: 15px; }
-        .editor-conteudo .ql-editor { min-height: 140px; color: #193e8f; }
+        /* ===================== FORMULÁRIOS ===================== */
+        .modal-box { max-width: 760px; }
+        .img-atual { display: block; width: 96px; height: 96px; margin-bottom: 12px; padding: 10px; border-radius: var(--raio-m); object-fit: contain; background-color: var(--azul-suave); }
+        .editor-conteudo { border: 1.5px solid #8d9bbd; border-radius: var(--raio-p); }
+        .editor-conteudo .ql-toolbar { border: none; border-bottom: 1px solid var(--linha); }
+        .editor-conteudo .ql-container { border: none; font-family: inherit; font-size: 18px; }
+        /* O texto rola dentro do editor e os botões de formatação ficam sempre à vista */
+        .editor-conteudo .ql-editor { min-height: 180px; max-height: 42vh; line-height: 1.6; }
         .editor-conteudo .ql-editor img { max-width: 100%; border-radius: 6px; }
-        .modal-box input:focus, .modal-box select:focus, .modal-box textarea:focus {
-            border-color: #193e8f; box-shadow: 0 0 0 3px rgba(25, 62, 143, 0.15);
-        }
-        .modal-box .campo-check { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
-        .modal-box .campo-check input[type="checkbox"] { width: 17px; height: 17px; accent-color: #193e8f; cursor: pointer; }
-        .modal-box .campo-check label { margin: 0; cursor: pointer; }
-        .campo-dica { font-size: 12px; color: #888; margin-top: 4px; }
-        .modal-acoes .btn-salvar {
-            width: 100%; padding: 14px; font-size: 15px; font-weight: bold; color: #ffffff;
-            background-color: #193e8f; border-radius: 10px; cursor: pointer; transition: background-color 0.4s ease;
-        }
-        .modal-acoes .btn-salvar:hover { background-color: #ea3e44; }
-        .img-atual { width: 70px; height: 70px; object-fit: contain; background: #f2f5fc; border-radius: 8px; padding: 6px; margin-bottom: 10px; }
+        .editor-conteudo .ql-tooltip { z-index: 5; }
+        .editor-conteudo .ql-tooltip input[type="text"] { width: 170px; min-height: 0; padding: 3px 5px; }
 
-        /* Opções do quiz (linhas dinâmicas) */
-        .opcao-linha { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-        .opcao-linha input[type="radio"] { width: 18px; height: 18px; flex-shrink: 0; }
-        .opcao-linha input[type="text"] { flex: 1; }
-        .btn-remover-opcao {
-            background: #fdeaea; color: #ea3e44; border: none; border-radius: 6px; width: 30px; height: 30px;
-            flex-shrink: 0; cursor: pointer; font-weight: bold;
-        }
-        .btn-add-opcao {
-            background: #eef1f8; color: #193e8f; border: none; border-radius: 8px; padding: 8px 14px;
-            font-size: 13px; font-weight: bold; cursor: pointer; margin-top: 4px;
-        }
-        .btn-add-opcao:hover { background: #dfe4f2; }
+        .opcao-linha { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+        .opcao-linha input[type="radio"] { flex: none; width: 26px; height: 26px; min-height: 0; accent-color: var(--verde); cursor: pointer; }
+        .btn-remover-opcao { flex: none; width: 44px; height: 44px; border: none; border-radius: 50%; background-color: #fdeaea; color: #9b2226; font-size: 22px; cursor: pointer; transition: background-color 0.2s, color 0.2s; }
+        .btn-remover-opcao:hover { background-color: #9b2226; color: #fff; }
 
-        @media (max-width: 768px) {
-            nav { padding: 12px 20px; }
-            nav.scrolled { max-width: calc(100% - 24px); border-radius: 24px; }
-            .logo img, nav.scrolled .logo img { width: 100px; }
-            .saudacao h1 { font-size: 26px; }
-            .modal-box { padding: 28px 22px; }
+        @media (max-width: 700px) {
+            .linha { flex-wrap: wrap; gap: 14px; padding: 18px; }
+            .linha .item-texto { flex-basis: calc(100% - 60px); }
+            .abas { width: 100%; }
+            .abas button { flex: 1; padding-inline: 10px; }
+        }
+
+        @media (max-width: 480px) {
+            .cabecalho .btn-cadastrar, .secao-titulo .btn-cadastrar { width: 100%; }
         }
     </style>
 </head>
-<body class="no-select">
+<body class="app">
 
-    <nav>
-        <div class="logo">
-            <a href="admin.php"><img src="img/logo.png" alt="Logo do Telecentro"></a>
-        </div>
-        <div class="elem">
-            <ul>
-                <a href="dashboard.php"><li>MEU PAINEL</li></a>
-                <li class="dropdown">
-                    <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
-                    <ul class="dropdown-menu">
-                        <li><a href="admin.php">Painel Admin</a></li>
-                        <li><a href="admin_cursos.php" class="ativo">Conteúdo dos Cursos</a></li>
-                    </ul>
-                </li>
-                <a href="index.php"><li>INÍCIO</li></a>
-            </ul>
-        </div>
-        <a class="b_login" href="logout.php">Sair</a>
-    </nav>
+    <?php $pagina = 'conteudo'; include 'menu.php'; ?>
 
-    <main>
+    <main class="pagina">
         <?php if ($flash): ?>
-            <p class="msg-feedback <?= $flash['tipo'] ?>"><?= htmlspecialchars($flash['texto']) ?></p>
+            <p class="msg-feedback <?= $flash['tipo'] ?>" role="status"><?= htmlspecialchars($flash['texto']) ?></p>
         <?php endif; ?>
 
         <?php if ($curso_id_sel === 0): ?>
         <!-- ======================================================
              MODO: LISTA DE CURSOS
              ====================================================== -->
-        <header class="saudacao">
+        <header class="cabecalho entra">
             <div>
-                <h1>Gerenciar Conteúdo</h1>
+                <h1>Conteúdo dos cursos</h1>
                 <p>Crie e organize os cursos, aulas e perguntas de quiz da plataforma.</p>
             </div>
             <button type="button" class="btn-cadastrar" onclick="abrirModal('modalCriarCurso')">Novo Módulo</button>
         </header>
 
-        <section class="tabela-wrap">
-            <?php if (empty($cursos_lista)): ?>
-                <p class="vazio">Nenhum curso cadastrado ainda.</p>
-            <?php else: ?>
-            <table class="tabela-admin">
-                <thead>
-                    <tr>
-                        <th>Ordem</th>
-                        <th>Módulo</th>
-                        <th class="col-centro">Aulas</th>
-                        <th class="col-centro">Quiz</th>
-                        <th class="col-centro">Status</th>
-                        <th>Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($cursos_lista as $i => $c): ?>
-                    <tr>
-                        <td>
-                            <div class="grupo-botoes">
-                                <form method="post" class="form-inline">
-                                    <input type="hidden" name="acao" value="mover_curso">
-                                    <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                    <input type="hidden" name="direcao" value="cima">
-                                    <button type="submit" class="btn-acao btn-mover" title="Mover para cima" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
-                                </form>
-                                <form method="post" class="form-inline">
-                                    <input type="hidden" name="acao" value="mover_curso">
-                                    <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                    <input type="hidden" name="direcao" value="baixo">
-                                    <button type="submit" class="btn-acao btn-mover" title="Mover para baixo" <?= $i === count($cursos_lista) - 1 ? 'disabled' : '' ?>>&darr;</button>
-                                </form>
-                            </div>
-                        </td>
-                        <td>
-                            <div style="display:flex; align-items:center; gap:10px;">
-                                <img class="thumb-curso" src="<?= htmlspecialchars($c['imagem']) ?>" alt="">
-                                <div>
-                                    <span class="nome-curso"><?= htmlspecialchars($c['nome']) ?></span><br>
-                                    <?php if ((int) $c['certifica_conclusao'] === 1): ?>
-                                        <span class="badge midia-imagem">gera certificado</span>
-                                    <?php endif; ?>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="col-centro"><?= (int) $c['total_aulas'] ?></td>
-                        <td class="col-centro"><?= (int) $c['total_perguntas'] ?></td>
-                        <td class="col-centro">
-                            <span class="badge <?= (int) $c['ativo'] === 1 ? 'ativo' : 'inativo' ?>">
-                                <?= (int) $c['ativo'] === 1 ? 'Ativo' : 'Inativo' ?>
-                            </span>
-                        </td>
-                        <td>
-                            <div class="grupo-botoes">
-                                <a class="btn-acao btn-gerenciar" href="admin_cursos.php?curso_id=<?= (int) $c['id'] ?>">Gerenciar conteúdo</a>
-                                <button type="button" class="btn-acao btn-editar"
-                                    data-id="<?= (int) $c['id'] ?>"
-                                    data-nome="<?= htmlspecialchars($c['nome'], ENT_QUOTES) ?>"
-                                    data-descricao="<?= htmlspecialchars($c['descricao'], ENT_QUOTES) ?>"
-                                    data-imagem="<?= htmlspecialchars($c['imagem'], ENT_QUOTES) ?>"
-                                    data-nota="<?= (int) $c['nota_minima_quiz'] ?>"
-                                    data-certifica="<?= (int) $c['certifica_conclusao'] ?>"
-                                    onclick="abrirModalEditarCurso(this)">Editar</button>
-                                <form method="post" class="form-inline">
-                                    <input type="hidden" name="acao" value="toggle_ativo_curso">
-                                    <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                    <button type="submit" class="btn-acao btn-toggle"><?= (int) $c['ativo'] === 1 ? 'Desativar' : 'Ativar' ?></button>
-                                </form>
-                                <form method="post" class="form-inline" onsubmit="return confirm('Excluir o curso \'<?= htmlspecialchars(addslashes($c['nome'])) ?>\'? Essa ação não pode ser desfeita.');">
-                                    <input type="hidden" name="acao" value="excluir_curso">
-                                    <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
-                                    <button type="submit" class="btn-acao btn-excluir">Excluir</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
-        </section>
+        <?php if (empty($cursos_lista)): ?>
+            <p class="vazio">Nenhum curso cadastrado ainda.</p>
+        <?php else: ?>
+        <ol class="lista lista-modulos">
+            <?php foreach ($cursos_lista as $i => $c): ?>
+            <li class="item modulo entra" style="--i: <?= $i ?>">
+                <div class="modulo-capa">
+                <div class="ordem">
+                    <form method="post">
+                        <input type="hidden" name="acao" value="mover_curso">
+                        <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+                        <input type="hidden" name="direcao" value="cima">
+                        <button type="submit" class="btn-acao btn-mover" title="Mover para cima" aria-label="Mover <?= htmlspecialchars($c['nome']) ?> para cima" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
+                    </form>
+                    <form method="post">
+                        <input type="hidden" name="acao" value="mover_curso">
+                        <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+                        <input type="hidden" name="direcao" value="baixo">
+                        <button type="submit" class="btn-acao btn-mover" title="Mover para baixo" aria-label="Mover <?= htmlspecialchars($c['nome']) ?> para baixo" <?= $i === count($cursos_lista) - 1 ? 'disabled' : '' ?>>&darr;</button>
+                    </form>
+                </div>
+
+                <img class="item-img" src="<?= htmlspecialchars($c['imagem']) ?>" alt="">
+                </div>
+
+                <div class="item-texto">
+                    <h2><?= htmlspecialchars($c['nome']) ?></h2>
+                    <p>
+                        <?= (int) $c['total_aulas'] ?> <?= (int) $c['total_aulas'] === 1 ? 'aula' : 'aulas' ?>,
+                        <?= (int) $c['total_perguntas'] ?> <?= (int) $c['total_perguntas'] === 1 ? 'pergunta' : 'perguntas' ?> no quiz
+                    </p>
+                    <div class="etiquetas">
+                        <span class="etiqueta <?= (int) $c['ativo'] === 1 ? 'ativo' : 'inativo' ?>"><?= (int) $c['ativo'] === 1 ? 'Ativo' : 'Inativo' ?></span>
+                        <?php if ((int) $c['certifica_conclusao'] === 1): ?>
+                            <span class="etiqueta">Gera certificado</span>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <div class="grupo-botoes">
+                    <a class="btn-acao btn-gerenciar" href="admin_cursos.php?curso_id=<?= (int) $c['id'] ?>">Gerenciar conteúdo</a>
+                    <button type="button" class="btn-acao btn-editar"
+                        data-id="<?= (int) $c['id'] ?>"
+                        data-nome="<?= htmlspecialchars($c['nome'], ENT_QUOTES) ?>"
+                        data-descricao="<?= htmlspecialchars($c['descricao'], ENT_QUOTES) ?>"
+                        data-imagem="<?= htmlspecialchars($c['imagem'], ENT_QUOTES) ?>"
+                        data-nota="<?= (int) $c['nota_minima_quiz'] ?>"
+                        data-certifica="<?= (int) $c['certifica_conclusao'] ?>"
+                        onclick="abrirModalEditarCurso(this)">Editar</button>
+                    <form method="post">
+                        <input type="hidden" name="acao" value="toggle_ativo_curso">
+                        <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+                        <button type="submit" class="btn-acao btn-toggle"><?= (int) $c['ativo'] === 1 ? 'Desativar' : 'Ativar' ?></button>
+                    </form>
+                    <form method="post" onsubmit="return confirm('Excluir o curso \'<?= htmlspecialchars(addslashes($c['nome'])) ?>\'? Essa ação não pode ser desfeita.');">
+                        <input type="hidden" name="acao" value="excluir_curso">
+                        <input type="hidden" name="id" value="<?= (int) $c['id'] ?>">
+                        <button type="submit" class="btn-acao btn-excluir">Excluir</button>
+                    </form>
+                </div>
+            </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php endif; ?>
 
         <!-- Modal: criar curso -->
         <div class="modal-overlay" id="modalCriarCurso">
-            <div class="modal-box">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Novo curso">
                 <div class="modal-topo">
                     <h2>Novo curso</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalCriarCurso')">Cancelar</button>
@@ -874,29 +734,29 @@
                 <form method="post" enctype="multipart/form-data">
                     <input type="hidden" name="acao" value="criar_curso">
                     <div class="campo">
-                        <label>Nome do curso</label>
-                        <input type="text" name="nome" maxlength="191" required>
+                        <label for="campo_1">Nome do curso</label>
+                        <input id="campo_1" type="text" name="nome" maxlength="191" required>
                     </div>
                     <div class="campo">
-                        <label>Descrição</label>
-                        <textarea name="descricao" style="min-height:80px;" required></textarea>
+                        <label for="campo_2">Descrição</label>
+                        <textarea id="campo_2" name="descricao" required></textarea>
                     </div>
                     <div class="campo">
-                        <label>Imagem de capa (escolha uma existente)</label>
-                        <select name="imagem_existente">
-                            <option value="">-- selecione --</option>
+                        <label for="campo_3">Imagem de capa (escolha uma existente)</label>
+                        <select id="campo_3" name="imagem_existente">
+                            <option value="">Selecione</option>
                             <?php foreach ($imagens_disponiveis as $img): ?>
                                 <option value="<?= htmlspecialchars($img) ?>"><?= htmlspecialchars($img) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="campo">
-                        <label>...ou envie uma nova imagem</label>
-                        <input type="file" name="imagem_upload" accept=".jpg,.jpeg,.png,.gif,.webp">
+                        <label for="campo_4">Ou envie uma nova imagem</label>
+                        <input id="campo_4" type="file" name="imagem_upload" accept=".jpg,.jpeg,.png,.gif,.webp">
                     </div>
                     <div class="campo">
-                        <label>Nota mínima do quiz (%)</label>
-                        <input type="number" name="nota_minima_quiz" min="0" max="100" value="70">
+                        <label for="campo_5">Nota mínima do quiz (%)</label>
+                        <input id="campo_5" type="number" name="nota_minima_quiz" min="0" max="100" value="70">
                     </div>
                     <div class="campo-check">
                         <input type="checkbox" id="cc_certifica" name="certifica_conclusao" value="1">
@@ -909,7 +769,7 @@
 
         <!-- Modal: editar curso -->
         <div class="modal-overlay" id="modalEditarCurso">
-            <div class="modal-box">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Editar curso">
                 <div class="modal-topo">
                     <h2>Editar curso</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalEditarCurso')">Cancelar</button>
@@ -918,29 +778,29 @@
                     <input type="hidden" name="acao" value="editar_curso">
                     <input type="hidden" name="id" id="ec_id">
                     <div class="campo">
-                        <label>Nome do curso</label>
+                        <label for="ec_nome">Nome do curso</label>
                         <input type="text" name="nome" id="ec_nome" maxlength="191" required>
                     </div>
                     <div class="campo">
-                        <label>Descrição</label>
-                        <textarea name="descricao" id="ec_descricao" style="min-height:80px;" required></textarea>
+                        <label for="ec_descricao">Descrição</label>
+                        <textarea name="descricao" id="ec_descricao" required></textarea>
                     </div>
                     <div class="campo">
                         <img class="img-atual" id="ec_imagem_atual" src="" alt="">
-                        <label>Imagem de capa</label>
+                        <label for="ec_imagem_existente">Imagem de capa</label>
                         <select name="imagem_existente" id="ec_imagem_existente">
-                            <option value="">-- selecione --</option>
+                            <option value="">Selecione</option>
                             <?php foreach ($imagens_disponiveis as $img): ?>
                                 <option value="<?= htmlspecialchars($img) ?>"><?= htmlspecialchars($img) ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
                     <div class="campo">
-                        <label>...ou envie uma nova imagem</label>
-                        <input type="file" name="imagem_upload" accept=".jpg,.jpeg,.png,.gif,.webp">
+                        <label for="campo_6">Ou envie uma nova imagem</label>
+                        <input id="campo_6" type="file" name="imagem_upload" accept=".jpg,.jpeg,.png,.gif,.webp">
                     </div>
                     <div class="campo">
-                        <label>Nota mínima do quiz (%)</label>
+                        <label for="ec_nota">Nota mínima do quiz (%)</label>
                         <input type="number" name="nota_minima_quiz" id="ec_nota" min="0" max="100">
                     </div>
                     <div class="campo-check">
@@ -956,8 +816,8 @@
         <!-- ======================================================
              MODO: GESTÃO DE CONTEÚDO DE UM CURSO
              ====================================================== -->
-        <p class="breadcrumb"><a href="admin_cursos.php">Conteúdo</a> &rsaquo; <?= htmlspecialchars($curso_atual['nome']) ?></p>
-        <header class="saudacao">
+        <a class="voltar" href="admin_cursos.php"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg> Todos os módulos</a>
+        <header class="cabecalho entra">
             <div>
                 <h1><?= htmlspecialchars($curso_atual['nome']) ?></h1>
                 <p>Gerencie as aulas e o quiz final deste curso.</p>
@@ -966,122 +826,119 @@
 
         <?php if ($tem_progresso): ?>
             <p class="aviso-progresso">
-                ⚠️ Alunos já concluíram aulas deste curso. Para não desalinhar o progresso já salvo,
-                não é possível excluir ou reordenar aulas — apenas editar título/conteúdo/mídia e criar aulas novas.
+                Alunos já concluíram aulas deste curso. Para não bagunçar o progresso salvo, você pode
+                editar as aulas e criar novas, mas não excluir nem mudar a ordem.
             </p>
         <?php endif; ?>
 
+        <div id="partes" data-curso="<?= $curso_id_sel ?>">
+        <div class="abas" role="tablist" aria-label="Conteúdo do módulo">
+            <button type="button" role="tab" id="abaAulas" aria-controls="parteAulas">Aulas (<?= count($aulas) ?>)</button>
+            <button type="button" role="tab" id="abaQuiz" aria-controls="parteQuiz">Quiz (<?= count($perguntas) ?>)</button>
+        </div>
+
         <!-- ---------- AULAS ---------- -->
+        <section class="parte" id="parteAulas" aria-labelledby="tituloAulas">
         <div class="secao-titulo">
-            <h2>Aulas</h2>
+            <h2 id="tituloAulas">Aulas</h2>
             <button type="button" class="btn-cadastrar" onclick="abrirModalNovaAula()">Nova aula</button>
         </div>
-        <section class="tabela-wrap">
-            <?php if (empty($aulas)): ?>
-                <p class="vazio">Nenhuma aula cadastrada ainda.</p>
-            <?php else: ?>
-            <table class="tabela-admin">
-                <thead>
-                    <tr><th>#</th><th>Título</th><th class="col-centro">Mídia</th><th>Ações</th></tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($aulas as $i => $a): ?>
-                    <tr>
-                        <td>
-                            <div class="grupo-botoes">
-                                <?= $a['ordem'] ?>
-                                <?php if (!$tem_progresso): ?>
-                                    <form method="post" class="form-inline">
-                                        <input type="hidden" name="acao" value="mover_aula">
-                                        <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
-                                        <input type="hidden" name="direcao" value="cima">
-                                        <button type="submit" class="btn-acao btn-mover" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
-                                    </form>
-                                    <form method="post" class="form-inline">
-                                        <input type="hidden" name="acao" value="mover_aula">
-                                        <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
-                                        <input type="hidden" name="direcao" value="baixo">
-                                        <button type="submit" class="btn-acao btn-mover" <?= $i === count($aulas) - 1 ? 'disabled' : '' ?>>&darr;</button>
-                                    </form>
-                                <?php endif; ?>
-                            </div>
-                        </td>
-                        <td><?= htmlspecialchars($a['titulo']) ?></td>
-                        <td class="col-centro">
-                            <span class="badge midia-<?= $a['midia_tipo'] ?>"><?= ucfirst($a['midia_tipo']) ?></span>
-                        </td>
-                        <td>
-                            <div class="grupo-botoes">
-                                <button type="button" class="btn-acao btn-editar"
-                                    data-id="<?= (int) $a['id'] ?>"
-                                    data-titulo="<?= htmlspecialchars($a['titulo'], ENT_QUOTES) ?>"
-                                    data-conteudo="<?= htmlspecialchars($a['conteudo'], ENT_QUOTES) ?>"
-                                    data-midia-tipo="<?= $a['midia_tipo'] ?>"
-                                    data-midia-arquivo="<?= htmlspecialchars((string) $a['midia_arquivo'], ENT_QUOTES) ?>"
-                                    onclick="abrirModalEditarAula(this)">Editar</button>
-                                <?php if (!$tem_progresso): ?>
-                                <form method="post" class="form-inline" onsubmit="return confirm('Excluir esta aula?');">
-                                    <input type="hidden" name="acao" value="excluir_aula">
-                                    <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
-                                    <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
-                                    <button type="submit" class="btn-acao btn-excluir">Excluir</button>
-                                </form>
-                                <?php endif; ?>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
+        <?php if (empty($aulas)): ?>
+            <p class="vazio">Nenhuma aula cadastrada ainda.</p>
+        <?php else: ?>
+        <ol class="lista">
+            <?php foreach ($aulas as $i => $a): ?>
+            <li class="linha">
+                <span class="item-num"><?= $a['ordem'] ?></span>
+                <div class="item-texto">
+                    <h3><?= htmlspecialchars($a['titulo']) ?></h3>
+                    <?php if ($a['midia_tipo'] !== 'nenhuma'): ?>
+                        <p>Com <?= $a['midia_tipo'] === 'video' ? 'vídeo' : 'imagem' ?></p>
+                    <?php endif; ?>
+                </div>
+                <?php if (!$tem_progresso): ?>
+                <div class="ordem">
+                    <form method="post">
+                        <input type="hidden" name="acao" value="mover_aula">
+                        <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
+                        <input type="hidden" name="direcao" value="cima">
+                        <button type="submit" class="btn-acao btn-mover" title="Mover para cima" aria-label="Mover a aula <?= $a['ordem'] ?> para cima" <?= $i === 0 ? 'disabled' : '' ?>>&uarr;</button>
+                    </form>
+                    <form method="post">
+                        <input type="hidden" name="acao" value="mover_aula">
+                        <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
+                        <input type="hidden" name="direcao" value="baixo">
+                        <button type="submit" class="btn-acao btn-mover" title="Mover para baixo" aria-label="Mover a aula <?= $a['ordem'] ?> para baixo" <?= $i === count($aulas) - 1 ? 'disabled' : '' ?>>&darr;</button>
+                    </form>
+                </div>
+                <?php endif; ?>
+                <div class="grupo-botoes">
+                    <button type="button" class="btn-acao btn-editar"
+                        data-id="<?= (int) $a['id'] ?>"
+                        data-titulo="<?= htmlspecialchars($a['titulo'], ENT_QUOTES) ?>"
+                        data-conteudo="<?= htmlspecialchars($a['conteudo'], ENT_QUOTES) ?>"
+                        data-midia-tipo="<?= $a['midia_tipo'] ?>"
+                        data-midia-arquivo="<?= htmlspecialchars((string) $a['midia_arquivo'], ENT_QUOTES) ?>"
+                        onclick="abrirModalEditarAula(this)">Editar</button>
+                    <?php if (!$tem_progresso): ?>
+                    <form method="post" onsubmit="return confirm('Excluir esta aula?');">
+                        <input type="hidden" name="acao" value="excluir_aula">
+                        <input type="hidden" name="id" value="<?= (int) $a['id'] ?>">
+                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
+                        <button type="submit" class="btn-acao btn-excluir">Excluir</button>
+                    </form>
+                    <?php endif; ?>
+                </div>
+            </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php endif; ?>
+
         </section>
 
         <!-- ---------- QUIZ ---------- -->
+        <section class="parte" id="parteQuiz" aria-labelledby="tituloQuiz">
         <div class="secao-titulo">
-            <h2>Quiz final</h2>
+            <h2 id="tituloQuiz">Quiz final</h2>
             <button type="button" class="btn-cadastrar" onclick="abrirModalNovaPergunta()">Nova pergunta</button>
         </div>
-        <section class="tabela-wrap">
-            <?php if (empty($perguntas)): ?>
-                <p class="vazio">Nenhuma pergunta cadastrada — este curso não vai exigir quiz até que você cadastre pelo menos uma.</p>
-            <?php else: ?>
-            <table class="tabela-admin">
-                <thead>
-                    <tr><th>#</th><th>Pergunta</th><th class="col-centro">Opções</th><th>Ações</th></tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($perguntas as $i => $p): ?>
-                    <tr>
-                        <td><?= $i + 1 ?></td>
-                        <td><?= htmlspecialchars($p['enunciado']) ?></td>
-                        <td class="col-centro"><?= count($p['opcoes']) ?></td>
-                        <td>
-                            <div class="grupo-botoes">
-                                <button type="button" class="btn-acao btn-editar"
-                                    data-id="<?= (int) $p['id'] ?>"
-                                    data-enunciado="<?= htmlspecialchars($p['enunciado'], ENT_QUOTES) ?>"
-                                    data-opcoes='<?= htmlspecialchars(json_encode($p['opcoes']), ENT_QUOTES) ?>'
-                                    onclick="abrirModalEditarPergunta(this)">Editar</button>
-                                <form method="post" class="form-inline" onsubmit="return confirm('Excluir esta pergunta?');">
-                                    <input type="hidden" name="acao" value="excluir_pergunta">
-                                    <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
-                                    <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
-                                    <button type="submit" class="btn-acao btn-excluir">Excluir</button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-            <?php endif; ?>
+        <?php if (empty($perguntas)): ?>
+            <p class="vazio">Nenhuma pergunta cadastrada. Este curso não vai exigir quiz até que você cadastre pelo menos uma.</p>
+        <?php else: ?>
+        <ol class="lista">
+            <?php foreach ($perguntas as $i => $p): ?>
+            <li class="linha">
+                <span class="item-num"><?= $i + 1 ?></span>
+                <div class="item-texto">
+                    <h3><?= htmlspecialchars($p['enunciado']) ?></h3>
+                    <p><?= count($p['opcoes']) ?> opções</p>
+                </div>
+                <div class="grupo-botoes">
+                    <button type="button" class="btn-acao btn-editar"
+                        data-id="<?= (int) $p['id'] ?>"
+                        data-enunciado="<?= htmlspecialchars($p['enunciado'], ENT_QUOTES) ?>"
+                        data-opcoes='<?= htmlspecialchars(json_encode($p['opcoes']), ENT_QUOTES) ?>'
+                        onclick="abrirModalEditarPergunta(this)">Editar</button>
+                    <form method="post" onsubmit="return confirm('Excluir esta pergunta?');">
+                        <input type="hidden" name="acao" value="excluir_pergunta">
+                        <input type="hidden" name="id" value="<?= (int) $p['id'] ?>">
+                        <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
+                        <button type="submit" class="btn-acao btn-excluir">Excluir</button>
+                    </form>
+                </div>
+            </li>
+            <?php endforeach; ?>
+        </ol>
+        <?php endif; ?>
+
         </section>
+        </div>
 
         <!-- Modal: criar aula -->
         <div class="modal-overlay" id="modalCriarAula">
-            <div class="modal-box">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Nova aula">
                 <div class="modal-topo">
                     <h2>Nova aula</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalCriarAula')">Cancelar</button>
@@ -1090,17 +947,17 @@
                     <input type="hidden" name="acao" value="criar_aula">
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <div class="campo">
-                        <label>Título da aula</label>
-                        <input type="text" name="titulo" maxlength="255" required>
+                        <label for="campo_7">Título da aula</label>
+                        <input id="campo_7" type="text" name="titulo" maxlength="255" required>
                     </div>
                     <div class="campo">
-                        <label>Conteúdo</label>
+                        <span class="rotulo">Conteúdo</span>
                         <div class="editor-conteudo"><div id="ca_editor"></div></div>
                         <textarea name="conteudo" id="ca_conteudo" style="display:none"></textarea>
                     </div>
                     <div class="campo">
-                        <label>Imagem ou vídeo (opcional)</label>
-                        <input type="file" name="midia" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm">
+                        <label for="campo_8">Imagem ou vídeo (opcional)</label>
+                        <input id="campo_8" type="file" name="midia" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm">
                         <p class="campo-dica">Imagem até 5MB, vídeo até 35MB.</p>
                     </div>
                     <div class="modal-acoes"><button type="submit" class="btn-salvar">Criar aula</button></div>
@@ -1110,7 +967,7 @@
 
         <!-- Modal: editar aula -->
         <div class="modal-overlay" id="modalEditarAula">
-            <div class="modal-box">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Editar aula">
                 <div class="modal-topo">
                     <h2>Editar aula</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalEditarAula')">Cancelar</button>
@@ -1120,16 +977,16 @@
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <input type="hidden" name="id" id="ea_id">
                     <div class="campo">
-                        <label>Título da aula</label>
+                        <label for="ea_titulo">Título da aula</label>
                         <input type="text" name="titulo" id="ea_titulo" maxlength="255" required>
                     </div>
                     <div class="campo">
-                        <label>Conteúdo</label>
+                        <span class="rotulo">Conteúdo</span>
                         <div class="editor-conteudo"><div id="ea_editor"></div></div>
                         <textarea name="conteudo" id="ea_conteudo" style="display:none"></textarea>
                     </div>
                     <div class="campo" id="ea_midia_atual_wrap">
-                        <label>Mídia atual</label>
+                        <span class="rotulo">Mídia atual</span>
                         <p class="campo-dica" id="ea_midia_atual_texto">Nenhuma</p>
                         <div class="campo-check">
                             <input type="checkbox" id="ea_remover_midia" name="remover_midia" value="1">
@@ -1137,8 +994,8 @@
                         </div>
                     </div>
                     <div class="campo">
-                        <label>Substituir por imagem ou vídeo (opcional)</label>
-                        <input type="file" name="midia" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm">
+                        <label for="campo_9">Substituir por imagem ou vídeo (opcional)</label>
+                        <input id="campo_9" type="file" name="midia" accept=".jpg,.jpeg,.png,.gif,.webp,.mp4,.webm">
                         <p class="campo-dica">Imagem até 5MB, vídeo até 35MB.</p>
                     </div>
                     <div class="modal-acoes"><button type="submit" class="btn-salvar">Salvar alterações</button></div>
@@ -1148,7 +1005,7 @@
 
         <!-- Modal: criar/editar pergunta (compartilhado, JS ajusta título e ação) -->
         <div class="modal-overlay" id="modalPergunta">
-            <div class="modal-box">
+            <div class="modal-box" role="dialog" aria-modal="true" aria-label="Nova pergunta">
                 <div class="modal-topo">
                     <h2 id="pg_titulo_modal">Nova pergunta</h2>
                     <button type="button" class="btn-fechar-modal" onclick="fecharModal('modalPergunta')">Cancelar</button>
@@ -1158,11 +1015,11 @@
                     <input type="hidden" name="curso_id" value="<?= $curso_id_sel ?>">
                     <input type="hidden" name="id" id="pg_id" value="0">
                     <div class="campo">
-                        <label>Enunciado</label>
-                        <textarea name="enunciado" id="pg_enunciado" style="min-height:70px;" required></textarea>
+                        <label for="pg_enunciado">Enunciado</label>
+                        <textarea name="enunciado" id="pg_enunciado" required></textarea>
                     </div>
                     <div class="campo">
-                        <label>Opções (marque a correta)</label>
+                        <span class="rotulo">Opções (marque a correta)</span>
                         <div id="pg_opcoes_container"></div>
                         <button type="button" class="btn-add-opcao" onclick="adicionarOpcao()">+ Adicionar opção</button>
                     </div>
@@ -1176,52 +1033,78 @@
 
     <template id="template-opcao">
         <div class="opcao-linha">
-            <input type="radio" name="correta" value="0">
-            <input type="text" name="opcoes[]" placeholder="Texto da opção" maxlength="500">
-            <button type="button" class="btn-remover-opcao" onclick="this.parentElement.remove()">&times;</button>
+            <input type="radio" name="correta" value="0" aria-label="Esta é a opção correta">
+            <input type="text" name="opcoes[]" placeholder="Texto da opção" aria-label="Texto da opção" maxlength="500">
+            <button type="button" class="btn-remover-opcao" aria-label="Remover opção" onclick="this.parentElement.remove()">&times;</button>
         </div>
     </template>
 
     <script src="libs/quill/quill.js"></script>
+    <script src="js/app.js?v=<?= filemtime(__DIR__ . '/js/app.js') ?>"></script>
     <script>
-        const navbar = document.querySelector("nav");
-        function handleNavScroll() {
-            if (window.scrollY > 40) navbar.classList.add("scrolled");
-            else navbar.classList.remove("scrolled");
-        }
-        window.addEventListener("scroll", handleNavScroll);
-        handleNavScroll();
-
-        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
-        document.querySelectorAll('.dropdown').forEach(function (dd) {
-            const toggle = dd.querySelector('.dropdown-toggle');
-            toggle.addEventListener('click', function (e) {
-                e.stopPropagation();
-                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
-                    if (outro !== dd) outro.classList.remove('aberto');
+        // ===== Abas Aulas e Quiz (lembra a última aberta em cada módulo) =====
+        const partes = document.getElementById('partes');
+        if (partes) {
+            const abas = Array.from(partes.querySelectorAll('[role="tab"]'));
+            const chave = 'aba-modulo-' + partes.dataset.curso;
+            const abrirAba = function (aba) {
+                abas.forEach(function (a) {
+                    const aberta = a === aba;
+                    a.setAttribute('aria-selected', aberta);
+                    a.tabIndex = aberta ? 0 : -1;
+                    document.getElementById(a.getAttribute('aria-controls')).classList.toggle('visivel', aberta);
                 });
-                dd.classList.toggle('aberto');
+                sessionStorage.setItem(chave, aba.id);
+            };
+            abas.forEach(function (aba, i) {
+                aba.addEventListener('click', function () { abrirAba(aba); });
+                aba.addEventListener('keydown', function (e) {
+                    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+                    const outra = abas[(i + 1) % abas.length];
+                    abrirAba(outra);
+                    outra.focus();
+                });
             });
-        });
-        document.addEventListener('click', function () {
-            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
-                dd.classList.remove('aberto');
-            });
-        });
+            partes.classList.add('com-abas');
+            abrirAba(document.getElementById(sessionStorage.getItem(chave)) || abas[0]);
+        }
 
-        function abrirModal(id) { document.getElementById(id).classList.add('aberto'); }
-        function fecharModal(id) { document.getElementById(id).classList.remove('aberto'); }
+        // ===== Abrir e fechar janelas (o Tab não sai da janela aberta) =====
+        const foraDaJanela = Array.from(document.querySelectorAll('.topo-logo, .menu, main > *'))
+            .filter(function (el) { return !el.classList.contains('modal-overlay'); });
+        let quemAbriu = null;
 
-        document.querySelectorAll('.modal-overlay').forEach(function (overlay) {
-            overlay.addEventListener('click', function (e) {
-                if (e.target === overlay) overlay.classList.remove('aberto');
+        function mostrarJanela(janela) {
+            quemAbriu = document.activeElement;
+            janela.classList.add('aberto');
+            janela.scrollTop = 0;
+            document.body.style.overflow = 'hidden';
+            foraDaJanela.forEach(function (el) { el.inert = true; });
+            janela.querySelector('.campo input, .campo textarea').focus();
+        }
+
+        function esconderJanela(janela) {
+            if (!janela.classList.contains('aberto')) return;
+            janela.classList.remove('aberto');
+            document.body.style.overflow = '';
+            foraDaJanela.forEach(function (el) { el.inert = false; });
+            if (quemAbriu) quemAbriu.focus();
+        }
+
+        // Fecha ao clicar fora da caixa ou com a tecla ESC
+        document.querySelectorAll('.modal-overlay').forEach(function (janela) {
+            janela.addEventListener('mousedown', function (e) {
+                if (e.target === janela) esconderJanela(janela);
             });
         });
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
-                document.querySelectorAll('.modal-overlay.aberto').forEach(function (m) { m.classList.remove('aberto'); });
+                document.querySelectorAll('.modal-overlay.aberto').forEach(esconderJanela);
             }
         });
+
+        function abrirModal(id) { mostrarJanela(document.getElementById(id)); }
+        function fecharModal(id) { esconderJanela(document.getElementById(id)); }
 
         function abrirModalEditarCurso(btn) {
             document.getElementById('ec_id').value = btn.dataset.id;

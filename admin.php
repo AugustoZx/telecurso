@@ -35,6 +35,22 @@
         return true;
     }
 
+    /* -------- O CPF já pertence a outro aluno? (campo cpf é UNIQUE) --------
+       Compara só os números, para valer com ou sem pontuação.
+       Na edição, $ignorar_id é o próprio aluno. */
+    function cpf_em_uso($conexao, $cpf, $ignorar_id = 0) {
+        $numeros = preg_replace('/\D/', '', $cpf);
+        $stmt = $conexao->prepare(
+            "SELECT id FROM alunos WHERE REPLACE(REPLACE(cpf, '.', ''), '-', '') = ? AND id <> ? LIMIT 1"
+        );
+        $stmt->bind_param("si", $numeros, $ignorar_id);
+        $stmt->execute();
+        $stmt->store_result();
+        $em_uso = $stmt->num_rows > 0;
+        $stmt->close();
+        return $em_uso;
+    }
+
     /* -------- Processa o cadastro de um novo aluno (POST) -------- */
     $cadastro_msg  = '';
     $cadastro_erro = false;
@@ -70,6 +86,9 @@
             if ($chk->num_rows > 0) {
                 $cadastro_erro = true;
                 $cadastro_msg  = 'Esse nome de usuário já está em uso.';
+            } elseif (cpf_em_uso($conexao, $novo_cpf)) {
+                $cadastro_erro = true;
+                $cadastro_msg  = 'Já existe um aluno cadastrado com esse CPF.';
             } else {
                 $ins = $conexao->prepare(
                     "INSERT INTO alunos (user, pass, trocar_senha, nome, cpf, data_nasc, adm, aula)
@@ -117,6 +136,11 @@
             }
             $chk->close();
 
+            if (cpf_em_uso($conexao, $ed_cpf, $ed_id)) {
+                header('Location: admin.php?edicao=cpf');
+                exit;
+            }
+
             if ($ed_reset_senha) {
                 // Volta a senha para o padrão "123" e força troca no próximo login
                 $senha_padrao = '123';
@@ -154,8 +178,56 @@
         exit;
     }
 
+    /* -------- Reseta o PROGRESSO de um aluno (POST) --------
+       curso   = slug do módulo, ou '*' para todos
+       alcance = 'quiz' (só as tentativas do quiz) ou 'tudo' (aulas + quiz)
+       Certificados já emitidos não são apagados. */
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao']) && $_POST['acao'] === 'resetar_progresso') {
+        $rs_id      = (int)($_POST['id'] ?? 0);
+        $rs_curso   = (string)($_POST['curso'] ?? '');
+        $rs_alcance = (string)($_POST['alcance'] ?? '');
+
+        if ($rs_id <= 0 || ($rs_curso !== '*' && !isset($CURSOS[$rs_curso])) || !in_array($rs_alcance, ['quiz', 'tudo'], true)) {
+            header('Location: admin.php?reset=erro');
+            exit;
+        }
+
+        $tabelas  = $rs_alcance === 'tudo' ? ['quiz_resultados', 'aulas_concluidas'] : ['quiz_resultados'];
+        $apagados = 0;
+        $conexao->begin_transaction();
+        try {
+            foreach ($tabelas as $tabela) {
+                if ($rs_curso === '*') {
+                    $del = $conexao->prepare("DELETE FROM $tabela WHERE aluno_id = ?");
+                    $del->bind_param("i", $rs_id);
+                } else {
+                    $del = $conexao->prepare("DELETE FROM $tabela WHERE aluno_id = ? AND curso_id = ?");
+                    $del->bind_param("is", $rs_id, $rs_curso);
+                }
+                $del->execute();
+                $apagados += $del->affected_rows;
+            }
+            $conexao->commit();
+        } catch (Exception $e) {
+            $conexao->rollback();
+            header('Location: admin.php?reset=erro');
+            exit;
+        }
+        header('Location: admin.php?reset=' . ($apagados > 0 ? 'ok' : 'nada'));
+        exit;
+    }
+
+    if (isset($_GET['reset'])) {
+        $msgs_reset = [
+            'ok'   => 'Progresso resetado com sucesso!',
+            'nada' => 'Não havia progresso para resetar.',
+        ];
+        $cadastro_msg  = $msgs_reset[$_GET['reset']] ?? 'Não foi possível resetar o progresso.';
+        $cadastro_erro = $_GET['reset'] !== 'ok';
+    }
     if (isset($_GET['edicao'])) {
         $cadastro_msg  = $_GET['edicao'] === 'ok' ? 'Aluno atualizado com sucesso!' : 'Não foi possível editar (usuário duplicado ou dados inválidos).';
+        if ($_GET['edicao'] === 'cpf') $cadastro_msg = 'Não foi possível editar: já existe outro aluno com esse CPF.';
         $cadastro_erro = $_GET['edicao'] !== 'ok';
     }
     if (isset($_GET['exclusao'])) {
@@ -214,6 +286,15 @@
         }
     }
 
+    /* -------- Melhor nota de cada aluno no quiz de cada curso (para a janela de resetar) -------- */
+    $notas_quiz = []; // aluno_id => [ curso_id => melhor percentual ]
+    $res = $conexao->query("SELECT aluno_id, curso_id, MAX(percentual) AS melhor
+                            FROM quiz_resultados
+                            GROUP BY aluno_id, curso_id");
+    while ($l = $res->fetch_assoc()) {
+        $notas_quiz[$l['aluno_id']][$l['curso_id']] = (float)$l['melhor'];
+    }
+
     /* -------- Alunos que concluíram o curso marcado como "gera certificado" --------
        Concluir = todas as aulas desse curso + quiz aprovado (quando houver quiz). */
     $concluiu_certificado = []; // aluno_id => true
@@ -264,711 +345,180 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+    <link rel="stylesheet" href="css/app.css?v=<?= filemtime(__DIR__ . '/css/app.css') ?>">
     <link rel="shortcut icon" type="imagex/png" href="https://salesianossp.org.br/ositaquera/wp-content/uploads/2024/03/wp-favicon-pvi-os-150x150.webp">
     <title>Administração</title>
 
     <style>
-        /* ===================== BASE ===================== */
-        .no-select {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-        }
+        /* ===================== NÚMEROS ===================== */
+        .numeros { display: flex; flex-wrap: wrap; gap: 20px 56px; margin-bottom: 32px; }
+        .numeros > div { display: flex; align-items: center; gap: 14px; }
+        .numeros .num { color: var(--azul); font-size: 46px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+        .numeros .rot { max-width: 12ch; color: var(--texto-2); font-size: 16px; line-height: 1.25; }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Roboto', sans-serif;
-            color: #193e8f;
-        }
+        /* ===================== BUSCA ===================== */
+        .barra-busca form { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+        .barra-busca .caixa { position: relative; flex: 1; min-width: 0; }
+        .barra-busca .caixa svg { position: absolute; top: 50%; left: 18px; width: 22px; height: 22px; color: var(--texto-2); transform: translateY(-50%); pointer-events: none; }
+        .barra-busca input { padding-left: 52px; border-radius: 999px; }
+        .btn-buscar { min-height: 54px; padding-inline: 28px; background-color: var(--azul); color: #fff; font-size: 18px; }
+        .btn-buscar:hover { background-color: var(--vermelho); }
 
-        body {
-            background-color: #eee;
-        }
+        /* ===================== ALUNOS ===================== */
+        .tabela-wrap { border-radius: var(--raio-g); background-color: #fff; }
+        .tabela-admin { width: 100%; border-collapse: collapse; }
+        .tabela-admin th { padding: 22px 12px 12px; color: var(--texto-2); font-size: 16px; font-weight: 600; line-height: 1.3; text-align: left; vertical-align: bottom; }
+        .tabela-admin td { padding: 16px 12px; border-top: 1px solid var(--linha); vertical-align: middle; }
+        .tabela-admin th:first-child, .tabela-admin td:first-child { padding-left: 28px; }
+        .tabela-admin th:last-child, .tabela-admin td:last-child { padding-right: 24px; }
+        .tabela-admin tbody tr { transition: background-color 0.2s; }
+        .tabela-admin tbody tr:hover { background-color: var(--azul-suave); }
+        .tabela-admin tbody tr:last-child td:first-child { border-bottom-left-radius: var(--raio-g); }
+        .tabela-admin tbody tr:last-child td:last-child { border-bottom-right-radius: var(--raio-g); }
 
-        /* ===================== NAVBAR (padrão, igual ao index) =====================
-           Estado inicial: transparente, largura cheia, colada no topo.
-           Ao rolar (classe .scrolled via JS): vira uma pílula branca translúcida,
-           arredondada, com sombra e recuada nas laterais. */
-        nav {
-            position: fixed;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 100%;
-            max-width: 100%;
-            z-index: 1000;
+        .quem { display: flex; align-items: center; gap: 14px; }
+        .nome-aluno { display: block; color: var(--azul); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+        .user-aluno { color: var(--texto-2); font-size: 16px; overflow-wrap: anywhere; }
+        .quem .etiqueta { margin-left: 4px; font-size: 14px; padding: 1px 10px; }
+        .cel-curso .barra { width: 96px; margin-bottom: 6px; }
+        .mini-texto { color: var(--texto-2); font-size: 16px; font-variant-numeric: tabular-nums; }
+        .cel-total .anel { width: 62px; --cor: var(--azul); }
+        .cel-total .anel.cheio { --cor: var(--verde); }
+        .cel-total .anel::before { inset: 7px; }
+        .cel-total .anel strong { color: var(--azul); font-size: 16px; letter-spacing: 0; }
 
-            display: flex;
-            align-items: center;
-            justify-content: space-around;
+        .total-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+        .menu-acoes { position: relative; }
+        .menu-acoes summary { list-style: none; }
+        .menu-acoes summary::-webkit-details-marker { display: none; }
+        .menu-acoes[open] summary { background-color: var(--azul); color: #fff; }
 
-            padding: 16px 40px;
-            background-color: transparent;
-            backdrop-filter: blur(0px);
-            -webkit-backdrop-filter: blur(0px);
-            border-radius: 0;
-            box-shadow: none;
-
-            transition:
-                max-width 0.4s ease,
-                padding 0.4s ease,
-                top 0.4s ease,
-                background-color 0.4s ease,
-                backdrop-filter 0.4s ease,
-                border-radius 0.4s ease,
-                box-shadow 0.4s ease;
-        }
-
-        nav.scrolled {
-            top: 14px;
-            max-width: 1200px;
-            padding: 10px 32px;
-            background-color: rgba(255, 255, 255, 0.6);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            border-radius: 9999px;
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-        }
-
-        .logo img {
-            width: 150px;
-            display: block;
-            transition: width 0.4s ease;
-        }
-
-        nav.scrolled .logo img {
-            width: 120px;
-        }
-
-        .elem ul {
-            display: flex;
-            gap: 25px;
-        }
-
-        .elem ul a {
-            text-decoration: none;
-            font-weight: bold;
-        }
-
-        .elem ul a li {
-            list-style: none;
-            transition: color 0.3s ease;
-        }
-
-        .elem ul a li:hover {
-            color: #ea3e44;
-        }
-
-        /* ===== Dropdown ADMIN ===== */
-        .elem ul li.dropdown {
-            list-style: none;
-            position: relative;
-        }
-
-        .dropdown-toggle {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: color 0.3s ease;
-        }
-
-        .dropdown-toggle .seta {
-            font-size: 11px;
-            transition: transform 0.2s ease;
-        }
-
-        .dropdown-toggle:hover {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle .seta {
-            transform: rotate(180deg);
-        }
-
-        .dropdown .dropdown-menu {
+        .menu-caixa {
             position: absolute;
-            top: calc(100% + 16px);
-            left: 50%;
-            transform: translateX(-50%);
-            background-color: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
-            padding: 8px;
-            min-width: 200px;
-            display: none;
-            z-index: 1100;
-        }
-
-        .dropdown.aberto .dropdown-menu {
-            display: block;
-        }
-
-        .dropdown-menu li {
-            list-style: none;
-        }
-
-        .dropdown-menu li a {
-            display: block;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: bold;
-            text-decoration: none;
-            color: #193e8f;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-
-        .dropdown-menu li a:hover {
-            background-color: #f2f5fc;
-            color: #ea3e44;
-        }
-
-        .dropdown-menu li a.ativo {
-            background-color: #eef4ff;
-        }
-
-        .b_login {
-            padding: 10px 30px;
-            background-color: #193e8f;
-            font-size: 17px;
-            border: none;
-            border-radius: 25px;
-            color: #eee;
-            font-weight: bold;
-            text-decoration: none;
-            transition: background-color 0.5s ease, padding 0.4s ease;
-        }
-
-        .b_login:hover {
-            background-color: #ea3e44;
-        }
-
-        nav.scrolled .b_login {
-            padding: 8px 26px;
-        }
-
-        /* ===================== MAIN ===================== */
-        main {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 110px 16px 60px;
-        }
-
-        .saudacao {
-            margin-bottom: 30px;
-        }
-
-        .saudacao h1 {
-            font-size: 40px;
-            color: #193e8f;
-        }
-
-        .saudacao p {
-            color: #333;
-            font-size: 18px;
-            margin-top: 6px;
-        }
-
-        /* ===================== ADMIN ===================== */
-        .resumo-admin {
+            top: calc(100% + 8px);
+            right: 0;
+            z-index: 20;
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin-bottom: 30px;
+            gap: 4px;
+            width: 230px;
+            padding: 8px;
+            border-radius: var(--raio-m);
+            background-color: #fff;
+            box-shadow: var(--sombra);
+            transform-origin: top right;
+            animation: abrir-menu 0.25s var(--suave) both;
         }
 
-        .card-num {
-            background: #fff;
-            border-radius: 12px;
-            padding: 24px 20px;
-            text-align: center;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            border-top: 4px solid #193e8f;
-        }
+        .menu-caixa .btn-acao { width: 100%; justify-content: flex-start; border-radius: 12px; background-color: transparent; }
+        .menu-caixa .btn-acao:not(:disabled):hover { background-color: var(--azul-claro); color: var(--azul); }
+        .menu-caixa .btn-excluir:not(:disabled):hover { background-color: #fdeaea; color: #9b2226; }
+        @keyframes abrir-menu { from { opacity: 0; transform: scale(0.92) translateY(-6px); } }
 
-        .card-num .num {
-            display: block;
-            font-size: 38px;
-            font-weight: 700;
-            color: #193e8f;
-            line-height: 1.1;
-        }
+        .vazio { padding: 48px 24px; text-align: center; }
+        .aviso-senha-padrao { margin-bottom: 20px; padding: 14px 18px; border-radius: var(--raio-p); background-color: var(--azul-suave); font-size: 17px; line-height: 1.45; }
 
-        .card-num .rot {
-            display: block;
-            margin-top: 6px;
-            font-size: 14px;
-            color: #555;
-        }
+        /* Em telas menores cada aluno vira um cartão, sem rolagem lateral */
+        @media (max-width: 1180px) {
+            .tabela-wrap { background: none; }
+            .tabela-admin, .tabela-admin tbody { display: block; }
+            .tabela-admin thead { display: none; }
 
-        .barra-busca {
-            margin-bottom: 24px;
-        }
-
-        .barra-busca form {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .barra-busca input {
-            flex: 1;
-            min-width: 220px;
-            padding: 12px 16px;
-            border: 2px solid #ccc;
-            border-radius: 8px;
-            font-family: 'Roboto', sans-serif;
-            font-size: 15px;
-        }
-
-        .barra-busca input:focus {
-            outline: none;
-            border-color: #193e8f;
-        }
-
-        .btn-buscar {
-            background: #193e8f;
-            color: #fff;
-            border: none;
-            padding: 12px 22px;
-            border-radius: 8px;
-            font-family: 'Roboto', sans-serif;
-            font-size: 15px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-
-        .btn-buscar:hover { background: #142f6d; }
-
-        .btn-limpar {
-            color: #193e8f;
-            text-decoration: none;
-            font-size: 14px;
-            padding: 12px 10px;
-        }
-
-        .btn-limpar:hover { text-decoration: underline; }
-
-        .tabela-wrap {
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            overflow-x: auto;
-        }
-
-        .tabela-admin {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 640px;
-        }
-
-        .tabela-admin th,
-        .tabela-admin td {
-            padding: 14px 16px;
-            text-align: left;
-            border-bottom: 1px solid #eee;
-        }
-
-        .tabela-admin thead th {
-            background: #193e8f;
-            color: #fff;
-            font-weight: 500;
-            font-size: 14px;
-            position: sticky;
-            top: 0;
-        }
-
-        .tabela-admin .col-curso,
-        .tabela-admin .col-total { text-align: center; }
-
-        .tabela-admin tbody tr:hover { background: #f5f7fb; }
-
-        .cel-aluno { min-width: 180px; }
-
-        .nome-aluno {
-            display: block;
-            font-weight: 500;
-            color: #222;
-        }
-
-        .user-aluno {
-            display: block;
-            font-size: 13px;
-            color: #888;
-        }
-
-        .tag-adm {
-            display: inline-block;
-            margin-top: 4px;
-            background: #ea3e44;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 500;
-            padding: 2px 8px;
-            border-radius: 10px;
-            text-transform: uppercase;
-        }
-
-        .cel-curso { text-align: center; min-width: 110px; }
-
-        .mini-barra {
-            height: 8px;
-            background: #e6e6e6;
-            border-radius: 4px;
-            overflow: hidden;
-            margin: 0 auto 4px;
-            max-width: 90px;
-        }
-
-        .mini-preenchida {
-            height: 100%;
-            background: #193e8f;
-            border-radius: 4px;
-        }
-
-        .mini-preenchida.ok { background: #2e9e5b; }
-
-        .mini-texto {
-            font-size: 12px;
-            color: #666;
-        }
-
-        .cel-total {
-            text-align: center;
-            font-weight: 700;
-            color: #193e8f;
-            font-size: 16px;
-        }
-
-        .vazio {
-            padding: 30px;
-            text-align: center;
-            color: #888;
-        }
-
-        /* ===================== RESPONSIVO ===================== */
-        @media (max-width: 768px) {
-            nav {
-                padding: 12px 20px;
+            .tabela-admin tbody tr {
+                position: relative;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 14px;
+                margin-bottom: 16px;
+                padding: 24px;
+                border-radius: var(--raio-g);
+                background-color: #fff;
             }
 
-            nav.scrolled {
-                max-width: calc(100% - 24px);
-                border-radius: 24px;
-            }
+            .tabela-admin tbody tr:has([open]) { z-index: 5; }
+            .tabela-admin tbody tr:hover { background-color: #fff; }
+            .tabela-admin td, .tabela-admin td:first-child, .tabela-admin td:last-child { display: block; padding: 0; border: none; }
+            .tabela-admin .cel-aluno { padding-right: 84px; }
+            .tabela-admin .cel-total { position: absolute; top: 24px; right: 24px; }
 
-            .logo img,
-            nav.scrolled .logo img { width: 100px; }
-
-            .saudacao h1 { font-size: 30px; }
-
-            .resumo-admin {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 12px;
-            }
-
-            .card-num .num { font-size: 30px; }
-
-            .modal-box {
-                padding: 32px 24px;
-            }
+            .tabela-admin .cel-curso { display: grid; grid-template-columns: minmax(0, 1fr) minmax(70px, 34%) 40px; gap: 14px; align-items: center; }
+            .cel-curso::before { content: attr(data-rotulo); font-size: 17px; line-height: 1.3; }
+            .cel-curso .barra { width: 100%; margin: 0; }
+            .mini-texto { text-align: right; }
+            .total-acoes { justify-content: flex-start; margin-top: 6px; }
+            .menu-caixa { right: auto; left: 0; transform-origin: top left; }
         }
 
-        /* ===================== BOTÃO CADASTRAR + MODAIS ===================== */
-        /* Mesmo visual do modal de login (index.php): overlay azul com blur,
-           card branco arredondado, inputs e botão no mesmo padrão de cores. */
-        .btn-cadastrar {
-            background: #193e8f;
-            color: #fff;
-            border: none;
-            padding: 12px 22px;
-            border-radius: 8px;
-            font-family: 'Roboto', sans-serif;
-            font-size: 15px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-        .btn-cadastrar:hover { background: #142f6d; }
-
-        /* Overlay do modal */
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 2000;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            background-color: rgba(25, 62, 143, 0.25);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            opacity: 0;
-            transition: opacity 0.3s ease;
-        }
-        .modal-overlay.aberto {
-            display: flex;
-            opacity: 1;
+        @media (max-width: 900px) {
+            .numeros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+            .numeros .num { font-size: 36px; }
         }
 
-        .modal-box {
-            background-color: #ffffff;
-            width: 100%;
-            max-width: 460px;
-            border-radius: 20px;
-            padding: 44px 40px;
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
-            font-family: 'Roboto', sans-serif;
-            max-height: 90vh;
-            overflow-y: auto;
-            transform: translateY(20px) scale(0.98);
-            transition: transform 0.3s ease;
-        }
-        .modal-overlay.aberto .modal-box {
-            transform: translateY(0) scale(1);
-        }
-
-        .modal-topo {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 6px;
-        }
-        .modal-box h2 {
-            margin: 0;
-            font-size: 28px;
-            font-weight: 800;
-            color: #193e8f;
-        }
-        .modal-box .modal-sub {
-            margin: 0 0 26px;
-            font-size: 15px;
-            color: #666;
-        }
-
-        .btn-fechar-modal {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 16px;
-            font-size: 13px;
-            font-weight: bold;
-            color: #193e8f;
-            background-color: #eef1f8;
-            border: none;
-            border-radius: 9999px;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: background-color 0.3s ease;
-        }
-        .btn-fechar-modal:hover { background-color: #dfe4f2; }
-
-        .modal-box label {
-            display: block;
-            font-size: 13px;
-            font-weight: bold;
-            color: #193e8f;
-            margin-bottom: 6px;
-        }
-        .modal-box .campo { margin-bottom: 16px; }
-        .modal-box input[type="text"],
-        .modal-box input[type="password"],
-        .modal-box input[type="date"] {
-            width: 100%;
-            padding: 14px 16px;
-            font-size: 15px;
-            color: #193e8f;
-            background-color: #f4f6fb;
-            border: 1px solid #dfe4f2;
-            border-radius: 10px;
-            outline: none;
-            box-sizing: border-box;
-            font-family: 'Roboto', sans-serif;
-            transition: border-color 0.3s ease, box-shadow 0.3s ease;
-        }
-        .modal-box input::placeholder {
-            color: #9aa3bd;
-        }
-        .modal-box input:focus {
-            border-color: #193e8f;
-            box-shadow: 0 0 0 3px rgba(25, 62, 143, 0.15);
-        }
-        .modal-box .campo-check {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 22px;
-        }
-        .modal-box .campo-check input[type="checkbox"] {
-            width: 17px;
-            height: 17px;
-            accent-color: #193e8f;
-            cursor: pointer;
-        }
-        .modal-box .campo-check label { margin: 0; cursor: pointer; }
-
-        .modal-acoes { margin-top: 8px; }
-        .modal-acoes .btn-salvar {
-            width: 100%;
-            padding: 15px;
-            font-size: 16px;
-            font-weight: bold;
-            color: #ffffff;
-            background-color: #193e8f;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: background-color 0.4s ease;
-        }
-        .modal-acoes .btn-salvar:hover { background-color: #ea3e44; }
-
-        /* Mensagens de feedback */
-        .msg-feedback {
-            padding: 10px 14px;
-            border-radius: 10px;
-            margin-bottom: 16px;
-            font-size: 14px;
-            font-weight: bold;
-        }
-        .msg-feedback.ok  { background: #e3f6e9; color: #1f7a44; }
-        .msg-feedback.erro{ background-color: #fdeaea; color: #ea3e44; border: 1px solid #f5c6c8; }
-
-        .aviso-senha-padrao {
-            background: #eef4ff;
-            border: 1px solid #c9dbff;
-            color: #193e8f;
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 13px;
-            margin-bottom: 16px;
-        }
-
-        /* Botões de ação (editar / excluir) na coluna Total */
-        .total-wrap {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .total-pct { font-weight: 700; }
-        .total-acoes {
-            display: flex;
-            gap: 6px;
-        }
-        .total-acoes .form-excluir { margin: 0; }
-        .btn-acao {
-            border: none;
-            padding: 5px 10px;
-            border-radius: 5px;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            font-family: 'Roboto', sans-serif;
-            color: #fff;
-            transition: background .2s ease;
-        }
-        .btn-editar { background: #2d6cdf; }
-        .btn-editar:hover { background: #2457b8; }
-        .btn-excluir { background: #c53434; }
-        .btn-excluir:hover { background: #a12626; }
-
-        /* Botão de certificado (link) */
-        .btn-certificado {
-            background: #c98a1b;
-            text-decoration: none;
-            display: inline-block;
-            line-height: normal;
-        }
-        .btn-certificado:hover { background: #a9720f; }
-        /* Estado desabilitado (aluno ainda não concluiu o curso) */
-        .btn-certificado-off {
-            background: #c9c9c9;
-            color: #6b6b6b;
-            cursor: not-allowed;
+        @media (max-width: 480px) {
+            .numeros > div { gap: 10px; }
+            .cabecalho .btn-cadastrar { width: 100%; }
+            .barra-busca form { flex-wrap: wrap; }
+            .barra-busca .caixa { flex-basis: 100%; }
+            .barra-busca .btn-buscar { flex: 1; }
+            .menu-caixa { left: -60px; }
         }
     </style>
 </head>
-<body class="no-select">
+<body class="app no-select">
 
-    <nav>
-        <div class="logo">
-            <a href="admin.php"><img src="img/logo.png" alt="Logo do Telecentro"></a>
-        </div>
-        <div class="elem">
-            <ul>
-                <a href="dashboard.php"><li>MEU PAINEL</li></a>
-                <li class="dropdown">
-                    <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
-                    <ul class="dropdown-menu">
-                        <li><a href="admin.php" class="ativo">Painel Admin</a></li>
-                        <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
-                    </ul>
-                </li>
-                <a href="index.php"><li>INÍCIO</li></a>
-            </ul>
-        </div>
-        <a class="b_login" href="logout.php">Sair</a>
-    </nav>
+    <?php $pagina = 'alunos'; include 'menu.php'; ?>
 
-    <main>
-        <header class="saudacao">
-            <h1>Painel do Administrador</h1>
-            <p>Acompanhe o progresso dos alunos em cada curso.</p>
+    <main class="pagina">
+        <header class="cabecalho entra">
+            <div>
+                <h1>Alunos</h1>
+                <p>Acompanhe o progresso dos alunos em cada curso.</p>
+            </div>
+            <button type="button" class="btn-cadastrar" onclick="abrirModalCadastro()">Cadastrar aluno</button>
         </header>
 
-        <!-- Cartões de resumo -->
-        <section class="resumo-admin" aria-label="Resumo geral">
-            <div class="card-num">
-                <span class="num"><?= (int)$total_alunos ?></span>
-                <span class="rot">Alunos cadastrados</span>
+        <!-- Resumo -->
+        <section class="numeros entra" style="--i: 1" aria-label="Resumo geral">
+            <div>
+                <span class="num" data-contar><?= (int)$total_alunos ?></span>
+                <span class="rot">Alunos <?= $busca !== '' ? 'encontrados' : 'cadastrados' ?></span>
             </div>
-            <div class="card-num">
-                <span class="num"><?= (int)$ativos ?></span>
+            <div>
+                <span class="num" data-contar><?= (int)$ativos ?></span>
                 <span class="rot">Alunos com progresso</span>
             </div>
-            <div class="card-num">
-                <span class="num"><?= (int)$total_concluidas_geral ?></span>
-                <span class="rot">Aulas concluídas (total)</span>
+            <div>
+                <span class="num" data-contar><?= (int)$total_concluidas_geral ?></span>
+                <span class="rot">Aulas concluídas no total</span>
             </div>
-            <div class="card-num">
-                <span class="num"><?= count($CURSOS) ?></span>
+            <div>
+                <span class="num" data-contar><?= count($CURSOS) ?></span>
                 <span class="rot">Módulos disponíveis</span>
             </div>
         </section>
 
-        <!-- Mensagem de sucesso (após cadastro) -->
-        <?php if ($cadastro_msg !== '' && !$cadastro_erro): ?>
-            <p class="msg-feedback ok"><?= htmlspecialchars($cadastro_msg) ?></p>
+        <!-- Resultado da última ação (erros do cadastro aparecem dentro da janela de cadastro) -->
+        <?php if ($cadastro_msg !== '' && !$abrir_modal): ?>
+            <p class="msg-feedback <?= $cadastro_erro ? 'erro' : 'ok' ?>" role="status"><?= htmlspecialchars($cadastro_msg) ?></p>
         <?php endif; ?>
 
         <!-- Busca -->
         <section class="barra-busca" aria-label="Buscar aluno">
             <form method="get" action="admin.php">
-                <input type="text" name="busca" placeholder="Buscar por nome ou usuário..."
+                <div class="caixa">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+                <input type="text" name="busca" placeholder="Buscar por nome ou usuário" aria-label="Buscar por nome ou usuário"
                        value="<?= htmlspecialchars($busca) ?>">
+                </div>
                 <button type="submit" class="btn-buscar">Buscar</button>
                 <?php if ($busca !== ''): ?>
-                    <a class="btn-limpar" href="admin.php">Limpar</a>
+                    <a class="btn-acao btn-limpar" href="admin.php">Limpar</a>
                 <?php endif; ?>
-                <!-- Botão que abre o popup de cadastro -->
-                <button type="button" class="btn-cadastrar" onclick="abrirModalCadastro()">Cadastrar</button>
             </form>
         </section>
 
         <!-- Tabela de alunos x cursos -->
-        <section class="tabela-wrap" aria-label="Progresso dos alunos">
+        <section class="tabela-wrap entra" style="--i: 2" aria-label="Progresso dos alunos">
             <?php if ($total_alunos === 0): ?>
                 <p class="vazio">Nenhum aluno encontrado.</p>
             <?php else: ?>
@@ -977,9 +527,10 @@
                     <tr>
                         <th>Aluno</th>
                         <?php foreach ($CURSOS as $curso): ?>
-                            <th class="col-curso"><?= htmlspecialchars($curso['nome']) ?></th>
+                            <th><?= htmlspecialchars($curso['nome']) ?></th>
                         <?php endforeach; ?>
-                        <th class="col-total">Total</th>
+                        <th>Total</th>
+                        <th><span class="so-leitor">Ações</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -989,11 +540,16 @@
                     ?>
                         <tr>
                             <td class="cel-aluno">
+                                <div class="quem">
+                                <span class="avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr(trim($aluno['nome']), 0, 1))) ?></span>
+                                <div>
                                 <span class="nome-aluno"><?= htmlspecialchars($aluno['nome']) ?></span>
                                 <span class="user-aluno">@<?= htmlspecialchars($aluno['user']) ?></span>
                                 <?php if ((int)$aluno['adm'] === 1): ?>
-                                    <span class="tag-adm">admin</span>
+                                    <span class="etiqueta">Admin</span>
                                 <?php endif; ?>
+                                </div>
+                                </div>
                             </td>
 
                             <?php foreach ($CURSOS as $curso_id => $curso):
@@ -1003,11 +559,11 @@
                                 $pct        = $total_c > 0 ? round(($feitas / $total_c) * 100) : 0;
                                 $completo   = $feitas >= $total_c && $total_c > 0;
                             ?>
-                                <td class="cel-curso">
-                                    <div class="mini-barra" role="progressbar"
+                                <td class="cel-curso" data-rotulo="<?= htmlspecialchars($curso['nome'], ENT_QUOTES) ?>">
+                                    <div class="barra" role="progressbar"
                                          aria-valuenow="<?= $pct ?>" aria-valuemin="0" aria-valuemax="100"
-                                         title="<?= $feitas ?> de <?= $total_c ?> aulas">
-                                        <div class="mini-preenchida <?= $completo ? 'ok' : '' ?>"
+                                         aria-label="<?= $feitas ?> de <?= $total_c ?> aulas" title="<?= $feitas ?> de <?= $total_c ?> aulas">
+                                        <div class="barra-preenchida <?= $completo ? 'ok' : '' ?>"
                                              style="width: <?= $pct ?>%"></div>
                                     </div>
                                     <span class="mini-texto"><?= $feitas ?>/<?= $total_c ?></span>
@@ -1018,38 +574,62 @@
                                 $pct_total = $total_aulas_plataforma > 0
                                     ? round(($soma_aluno / $total_aulas_plataforma) * 100) : 0;
                             ?>
-                            <td class="cel-total">
-                                <div class="total-wrap">
-                                    <span class="total-pct"><?= $pct_total ?>%</span>
-                                    <div class="total-acoes">
-                                        <button type="button" class="btn-acao btn-editar"
-                                            title="Editar aluno"
-                                            data-id="<?= (int)$aluno['id'] ?>"
-                                            data-nome="<?= htmlspecialchars($aluno['nome'], ENT_QUOTES) ?>"
-                                            data-user="<?= htmlspecialchars($aluno['user'], ENT_QUOTES) ?>"
-                                            data-cpf="<?= htmlspecialchars($aluno['cpf'], ENT_QUOTES) ?>"
-                                            data-nasc="<?= htmlspecialchars($aluno['data_nasc'], ENT_QUOTES) ?>"
-                                            data-adm="<?= (int)$aluno['adm'] ?>"
-                                            onclick="abrirModalEditar(this)">Editar</button>
+                            <td class="cel-total" data-rotulo="Total"><div class="anel <?= $pct_total >= 100 ? 'cheio' : '' ?>" style="--valor: <?= $pct_total ?>"><strong><?= $pct_total ?>%</strong></div></td>
+                            <td>
+                                <div class="total-acoes">
+                                    <button type="button" class="btn-acao btn-editar"
+                                        title="Editar aluno"
+                                        data-id="<?= (int)$aluno['id'] ?>"
+                                        data-nome="<?= htmlspecialchars($aluno['nome'], ENT_QUOTES) ?>"
+                                        data-user="<?= htmlspecialchars($aluno['user'], ENT_QUOTES) ?>"
+                                        data-cpf="<?= htmlspecialchars($aluno['cpf'], ENT_QUOTES) ?>"
+                                        data-nasc="<?= htmlspecialchars($aluno['data_nasc'], ENT_QUOTES) ?>"
+                                        data-adm="<?= (int)$aluno['adm'] ?>"
+                                        onclick="abrirModalEditar(this)">Editar</button>
 
-                                        <?php if (isset($concluiu_certificado[(int)$aluno['id']])): ?>
-                                            <a class="btn-acao btn-certificado"
-                                               href="certificado.php?aluno_id=<?= (int)$aluno['id'] ?>"
-                                               target="_blank" rel="noopener"
-                                               title="Gerar certificado de conclusão">Certificado</a>
-                                        <?php else: ?>
-                                            <button type="button" class="btn-acao btn-certificado-off"
-                                                    title="O aluno ainda não concluiu a última aula do curso"
-                                                    disabled>Certificado</button>
-                                        <?php endif; ?>
+                                    <details class="menu-acoes">
+                                    <summary class="btn-acao">Mais<span class="so-leitor"> ações para <?= htmlspecialchars($aluno['nome']) ?></span></summary>
+                                    <div class="menu-caixa">
+                                    <?php
+                                        // Módulos em que o aluno já fez alguma coisa
+                                        $com_progresso = [];
+                                        foreach ($CURSOS as $slug => $c) {
+                                            $feitas_c = $prog[$aid][$slug] ?? 0;
+                                            $nota_c   = $notas_quiz[$aid][$slug] ?? null;
+                                            if ($feitas_c > 0 || $nota_c !== null) {
+                                                $com_progresso[] = [
+                                                    'curso' => $slug, 'nome' => $c['nome'], 'feitas' => $feitas_c,
+                                                    'total' => count($c['aulas']), 'nota' => $nota_c,
+                                                ];
+                                            }
+                                        }
+                                    ?>
+                                    <button type="button" class="btn-acao btn-resetar"
+                                        title="<?= $com_progresso ? 'Resetar o progresso do aluno' : 'O aluno ainda não tem progresso' ?>"
+                                        data-id="<?= (int)$aluno['id'] ?>"
+                                        data-nome="<?= htmlspecialchars($aluno['nome'], ENT_QUOTES) ?>"
+                                        data-progresso="<?= htmlspecialchars(json_encode($com_progresso), ENT_QUOTES) ?>"
+                                        onclick="abrirModalResetar(this)" <?= $com_progresso ? '' : 'disabled' ?>>Resetar progresso</button>
 
-                                        <form method="post" action="admin.php" class="form-excluir"
-                                            onsubmit="return confirmarExclusao('<?= htmlspecialchars(addslashes($aluno['nome']), ENT_QUOTES) ?>');">
-                                            <input type="hidden" name="acao" value="excluir">
-                                            <input type="hidden" name="id" value="<?= (int)$aluno['id'] ?>">
-                                            <button type="submit" class="btn-acao btn-excluir" title="Excluir aluno">Excluir</button>
-                                        </form>
+                                    <?php if (isset($concluiu_certificado[(int)$aluno['id']])): ?>
+                                        <a class="btn-acao btn-certificado"
+                                           href="certificado.php?aluno_id=<?= (int)$aluno['id'] ?>"
+                                           target="_blank" rel="noopener"
+                                           title="Gerar certificado de conclusão">Certificado</a>
+                                    <?php else: ?>
+                                        <button type="button" class="btn-acao btn-certificado-off"
+                                                title="O aluno ainda não concluiu a última aula do curso"
+                                                disabled>Certificado</button>
+                                    <?php endif; ?>
+
+                                    <form method="post" action="admin.php" class="form-excluir"
+                                        onsubmit="return confirmarExclusao('<?= htmlspecialchars(addslashes($aluno['nome']), ENT_QUOTES) ?>');">
+                                        <input type="hidden" name="acao" value="excluir">
+                                        <input type="hidden" name="id" value="<?= (int)$aluno['id'] ?>">
+                                        <button type="submit" class="btn-acao btn-excluir" title="Excluir aluno">Excluir aluno</button>
+                                    </form>
                                     </div>
+                                    </details>
                                 </div>
                             </td>
                         </tr>
@@ -1069,8 +649,8 @@
             </div>
             <p class="modal-sub">Preencha os dados do aluno abaixo.</p>
 
-            <?php if ($cadastro_erro && $cadastro_msg !== ''): ?>
-                <p class="msg-feedback erro"><?= htmlspecialchars($cadastro_msg) ?></p>
+            <?php if ($abrir_modal && $cadastro_erro && $cadastro_msg !== ''): ?>
+                <p class="msg-feedback erro" role="alert"><?= htmlspecialchars($cadastro_msg) ?></p>
             <?php endif; ?>
 
             <form method="post" action="admin.php">
@@ -1089,7 +669,7 @@
                 </div>
 
                 <div class="aviso-senha-padrao">
-                    🔑 A senha inicial deste aluno será <strong>123</strong>. Ele será obrigado a
+                    A senha inicial deste aluno será <strong>123</strong>. Ele será obrigado a
                     trocá-la no primeiro acesso.
                 </div>
 
@@ -1144,7 +724,7 @@
 
                 <div class="campo-check">
                     <input type="checkbox" id="e_resetar_senha" name="resetar_senha" value="1">
-                    <label for="e_resetar_senha">Resetar senha para o padrão (123) — aluno terá que trocá-la no próximo login</label>
+                    <label for="e_resetar_senha">Voltar a senha para 123. O aluno terá que trocá-la no próximo login.</label>
                 </div>
 
                 <div class="campo">
@@ -1170,50 +750,94 @@
         </div>
     </div>
 
-    <script>
-        // ===== Efeito de encolher/opacar a navbar ao rolar =====
-        const navbar = document.querySelector("nav");
-        function handleNavScroll() {
-            if (window.scrollY > 40) {
-                navbar.classList.add("scrolled");
-            } else {
-                navbar.classList.remove("scrolled");
-            }
-        }
-        window.addEventListener("scroll", handleNavScroll);
-        handleNavScroll();
+    <!-- Janela de RESETAR PROGRESSO -->
+    <div class="modal-overlay" id="modalResetar">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tituloModalResetar">
+            <div class="modal-topo">
+                <h2 id="tituloModalResetar">Resetar progresso</h2>
+                <button type="button" class="btn-fechar-modal" onclick="fecharModalResetar()">Cancelar</button>
+            </div>
+            <p class="modal-sub">Aluno: <strong id="r_nome"></strong></p>
 
-        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
-        document.querySelectorAll('.dropdown').forEach(function (dd) {
-            const toggle = dd.querySelector('.dropdown-toggle');
-            toggle.addEventListener('click', function (e) {
-                e.stopPropagation();
-                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
-                    if (outro !== dd) outro.classList.remove('aberto');
-                });
-                dd.classList.toggle('aberto');
+            <form method="post" action="admin.php" id="formResetar">
+                <input type="hidden" name="acao" value="resetar_progresso">
+                <input type="hidden" name="id" id="r_id">
+
+                <div class="campo">
+                    <label for="r_curso">Módulo</label>
+                    <select name="curso" id="r_curso" required></select>
+                </div>
+
+                <span class="rotulo">O que o aluno vai refazer</span>
+                <div class="campo-check">
+                    <input type="radio" id="r_quiz" name="alcance" value="quiz" required>
+                    <label for="r_quiz">Só o quiz. As aulas continuam concluídas.</label>
+                </div>
+                <div class="campo-check">
+                    <input type="radio" id="r_tudo" name="alcance" value="tudo">
+                    <label for="r_tudo">As aulas e o quiz, desde o começo.</label>
+                </div>
+
+                <div class="aviso-senha-padrao">
+                    Os módulos seguintes ficam bloqueados até o aluno concluir este de novo.
+                    Essa ação não pode ser desfeita.
+                </div>
+
+                <div class="modal-acoes">
+                    <button type="submit" class="btn-salvar">Resetar progresso</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js?v=<?= filemtime(__DIR__ . '/js/app.js') ?>"></script>
+    <script>
+        // ===== Abrir e fechar janelas (o Tab não sai da janela aberta) =====
+        const foraDaJanela = Array.from(document.querySelectorAll('.topo-logo, .menu, main > *'))
+            .filter(function (el) { return !el.classList.contains('modal-overlay'); });
+        let quemAbriu = null;
+
+        function mostrarJanela(janela) {
+            quemAbriu = document.activeElement;
+            janela.classList.add('aberto');
+            janela.scrollTop = 0;
+            document.body.style.overflow = 'hidden';
+            foraDaJanela.forEach(function (el) { el.inert = true; });
+            janela.querySelector('.campo input, .campo textarea, .campo select').focus();
+        }
+
+        function esconderJanela(janela) {
+            if (!janela.classList.contains('aberto')) return;
+            janela.classList.remove('aberto');
+            document.body.style.overflow = '';
+            foraDaJanela.forEach(function (el) { el.inert = false; });
+            if (quemAbriu) quemAbriu.focus();
+        }
+
+        // Fecha ao clicar fora da caixa ou com a tecla ESC
+        document.querySelectorAll('.modal-overlay').forEach(function (janela) {
+            janela.addEventListener('mousedown', function (e) {
+                if (e.target === janela) esconderJanela(janela);
             });
         });
-        document.addEventListener('click', function () {
-            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
-                dd.classList.remove('aberto');
-            });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay.aberto').forEach(esconderJanela);
+            }
         });
 
         /* -------- Modal de cadastro -------- */
         const modalCadastro = document.getElementById('modalCadastro');
 
         function abrirModalCadastro() {
-            modalCadastro.classList.add('aberto');
+            mostrarJanela(modalCadastro);
         }
         function fecharModalCadastro() {
-            modalCadastro.classList.remove('aberto');
+            esconderJanela(modalCadastro);
         }
 
-        // Fecha ao clicar fora da caixa
-        modalCadastro.addEventListener('click', function (e) {
-            if (e.target === modalCadastro) fecharModalCadastro();
-        });
+        // Se o cadastro voltou com erro, a janela já vem aberta
+        if (modalCadastro.classList.contains('aberto')) abrirModalCadastro();
 
         /* -------- Modal de edição -------- */
         const modalEditar = document.getElementById('modalEditar');
@@ -1226,24 +850,64 @@
             document.getElementById('e_nasc').value = btn.dataset.nasc;
             document.getElementById('e_resetar_senha').checked = false;
             document.getElementById('e_adm').checked = btn.dataset.adm === '1';
-            modalEditar.classList.add('aberto');
+            mostrarJanela(modalEditar);
         }
         function fecharModalEditar() {
-            modalEditar.classList.remove('aberto');
+            esconderJanela(modalEditar);
         }
-        modalEditar.addEventListener('click', function (e) {
-            if (e.target === modalEditar) fecharModalEditar();
+
+        /* -------- Modal de resetar progresso -------- */
+        const modalResetar = document.getElementById('modalResetar');
+        const resetCurso = document.getElementById('r_curso');
+        const resetQuiz = document.getElementById('r_quiz');
+        const resetTudo = document.getElementById('r_tudo');
+        let progressoAluno = [];
+
+        function abrirModalResetar(btn) {
+            progressoAluno = JSON.parse(btn.dataset.progresso);
+            document.getElementById('r_id').value = btn.dataset.id;
+            document.getElementById('r_nome').textContent = btn.dataset.nome;
+
+            resetCurso.innerHTML = '';
+            progressoAluno.forEach(function (p) {
+                let texto = p.nome + ' (' + p.feitas + ' de ' + p.total + ' aulas';
+                if (p.nota !== null) texto += ', quiz ' + Math.round(p.nota) + '%';
+                resetCurso.add(new Option(texto + ')', p.curso));
+            });
+            resetCurso.add(new Option('Todos os módulos', '*'));
+
+            ajustarAlcance();
+            mostrarJanela(modalResetar);
+        }
+        function fecharModalResetar() {
+            esconderJanela(modalResetar);
+        }
+
+        // "Só o quiz" só faz sentido se o aluno já respondeu o quiz do módulo escolhido
+        function ajustarAlcance() {
+            const temQuiz = progressoAluno.some(function (p) {
+                return p.nota !== null && (resetCurso.value === '*' || p.curso === resetCurso.value);
+            });
+            resetQuiz.disabled = !temQuiz;
+            resetQuiz.checked = temQuiz;
+            resetTudo.checked = !temQuiz;
+        }
+        resetCurso.addEventListener('change', ajustarAlcance);
+
+        document.getElementById('formResetar').addEventListener('submit', function (e) {
+            const modulo = resetCurso.value === '*' ? 'todos os módulos'
+                : '"' + progressoAluno.find(function (p) { return p.curso === resetCurso.value; }).nome + '"';
+            const oque = resetQuiz.checked ? 'o quiz' : 'as aulas e o quiz';
+            const nome = document.getElementById('r_nome').textContent;
+            if (!confirm('Resetar ' + oque + ' de ' + modulo + ' para "' + nome + '"?\nEssa ação não pode ser desfeita.')) {
+                e.preventDefault();
+            }
         });
 
         /* -------- Confirmação de exclusão -------- */
         function confirmarExclusao(nome) {
             return confirm('Tem certeza que deseja excluir o aluno "' + nome + '"?\nEssa ação não pode ser desfeita.');
         }
-
-        // Fecha com a tecla ESC
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') { fecharModalCadastro(); fecharModalEditar(); }
-        });
 
         /* -------- Máscara automática do CPF (000.000.000-00) -------- */
         function mascararCPF(valor) {

@@ -59,26 +59,37 @@
        a melhor nota do quiz — necessária para o desbloqueio do próximo módulo. */
     $progresso = buscar_progresso($conexao, $aluno_id);
 
-    /* -------- Descobre "continuar de onde parou" --------
-       Pega o curso com atividade mais recente que ainda não terminou. */
-    $continuar = null; // ['curso_id', 'aula', 'nome']
-    $mais_recente = '';
-    foreach ($progresso as $curso_id => $p) {
-        if (!isset($CURSOS[$curso_id])) continue;
-        $total = total_aulas($CURSOS, $curso_id);
-        if ($p['ultimo_acesso'] === null) continue; // só fez quiz, sem registro de aula
-        if ($p['concluidas'] >= $total) continue; // já concluiu as aulas desse curso
+    /* -------- Quais aulas o aluno já concluiu, em cada módulo --------
+       Formato: curso_id => [aula_num => true] */
+    $feitas = [];
+    $stmt = $conexao->prepare("SELECT curso_id, aula_num FROM aulas_concluidas WHERE aluno_id = ?");
+    $stmt->bind_param("i", $aluno_id);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($l = $res->fetch_assoc()) {
+        $feitas[$l['curso_id']][(int) $l['aula_num']] = true;
+    }
 
-        if ($p['ultimo_acesso'] > $mais_recente) {
-            $mais_recente = $p['ultimo_acesso'];
-            $proxima = min($p['ultima_aula'] + 1, $total); // próxima aula
-            $continuar = [
-                'curso_id' => $curso_id,
-                'aula'     => $proxima,
-                'nome'     => $CURSOS[$curso_id]['nome'],
-            ];
+    /* -------- Módulo atual --------
+       Como os módulos são liberados em sequência, o atual é sempre o
+       primeiro que ainda não foi concluído. Fica null quando terminou tudo. */
+    $modulo_atual       = null;
+    $modulos_concluidos = 0;
+    foreach ($CURSOS as $curso_id => $curso) {
+        if (curso_concluido($CURSOS, $curso_id, $progresso)) {
+            $modulos_concluidos++;
+        } elseif ($modulo_atual === null) {
+            $modulo_atual = $curso_id;
         }
     }
+    $terminou_tudo = !empty($CURSOS) && $modulo_atual === null;
+
+    /* Algum dos módulos dá direito a certificado? (emitido pela equipe em admin.php) */
+    $tem_certificado = in_array(1, array_column($CURSOS, 'certifica_conclusao'), true);
+
+    /* Ícones usados na trilha */
+    $ICONE_OK      = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 8"/></svg>';
+    $ICONE_CADEADO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8.5a3 3 0 0 1 6 0V11"/></svg>';
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -87,1164 +98,366 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+    <link rel="stylesheet" href="css/app.css?v=<?= filemtime(__DIR__ . '/css/app.css') ?>">
     <link rel="shortcut icon" type="imagex/png" href="https://salesianossp.org.br/ositaquera/wp-content/uploads/2024/03/wp-favicon-pvi-os-150x150.webp">
     <title>Meu Painel</title>
     <style>
-        /* ===================== BASE ===================== */
-        .no-select {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-        }
+        /* ===================== DESTAQUE: módulo atual + total do curso ===================== */
+        .destaque { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Roboto', sans-serif;
-            color: #193e8f;
-        }
-
-        body {
-            background-color: #eee;
-        }
-
-        /* ===================== NAVBAR (padrão, igual ao index) =====================
-           Estado inicial: transparente, largura cheia, colada no topo.
-           Ao rolar (classe .scrolled via JS): vira uma pílula branca translúcida,
-           arredondada, com sombra e recuada nas laterais. */
-        nav {
-            position: fixed;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 100%;
-            max-width: 100%;
-            z-index: 1000;
-
-            display: flex;
-            align-items: center;
-            justify-content: space-around;
-
-            padding: 16px 40px;
-            background-color: transparent;
-            backdrop-filter: blur(0px);
-            -webkit-backdrop-filter: blur(0px);
-            border-radius: 0;
-            box-shadow: none;
-
-            transition:
-                max-width 0.4s ease,
-                padding 0.4s ease,
-                top 0.4s ease,
-                background-color 0.4s ease,
-                backdrop-filter 0.4s ease,
-                border-radius 0.4s ease,
-                box-shadow 0.4s ease;
-        }
-
-        nav.scrolled {
-            top: 14px;
-            max-width: 1200px;
-            padding: 10px 32px;
-            background-color: rgba(255, 255, 255, 0.6);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            border-radius: 9999px;
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-        }
-
-        .logo img {
-            width: 150px;
-            display: block;
-            transition: width 0.4s ease;
-        }
-
-        nav.scrolled .logo img {
-            width: 120px;
-        }
-
-        .elem ul {
-            display: flex;
-            gap: 25px;
-        }
-
-        .elem ul a {
-            text-decoration: none;
-            font-weight: bold;
-        }
-
-        .elem ul a li {
-            list-style: none;
-            transition: color 0.3s ease;
-        }
-
-        .elem ul a li:hover {
-            color: #ea3e44;
-        }
-
-        /* ===== Dropdown ADMIN ===== */
-        .elem ul li.dropdown {
-            list-style: none;
-            position: relative;
-        }
-
-        .dropdown-toggle {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: color 0.3s ease;
-        }
-
-        .dropdown-toggle .seta {
-            font-size: 11px;
-            transition: transform 0.2s ease;
-        }
-
-        .dropdown-toggle:hover {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle .seta {
-            transform: rotate(180deg);
-        }
-
-        .dropdown .dropdown-menu {
-            position: absolute;
-            top: calc(100% + 16px);
-            left: 50%;
-            transform: translateX(-50%);
-            background-color: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
-            padding: 8px;
-            min-width: 200px;
-            display: none;
-            z-index: 1100;
-        }
-
-        .dropdown.aberto .dropdown-menu {
-            display: block;
-        }
-
-        .dropdown-menu li {
-            list-style: none;
-        }
-
-        .dropdown-menu li a {
-            display: block;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: bold;
-            text-decoration: none;
-            color: #193e8f;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-
-        .dropdown-menu li a:hover {
-            background-color: #f2f5fc;
-            color: #ea3e44;
-        }
-
-        .dropdown-menu li a.ativo {
-            background-color: #eef4ff;
-        }
-
-        .b_login {
-            padding: 10px 30px;
-            background-color: #193e8f;
-            font-size: 17px;
-            border: none;
-            border-radius: 25px;
-            color: #eee;
-            font-weight: bold;
-            text-decoration: none;
-            transition: background-color 0.5s ease, padding 0.4s ease;
-        }
-
-        .b_login:hover {
-            background-color: #ea3e44;
-        }
-
-        nav.scrolled .b_login {
-            padding: 8px 26px;
-        }
-
-        /* ===================== MAIN ===================== */
-        main {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 110px 16px 60px;
-        }
-
-        .saudacao {
-            margin-bottom: 30px;
-        }
-
-        .saudacao h1 {
-            font-size: 40px;
-            color: #193e8f;
-        }
-
-        .saudacao p {
-            color: #333;
-            font-size: 18px;
-            margin-top: 6px;
-        }
-
-        .titulo-secao {
-            font-size: 26px;
-            margin-bottom: 18px;
-        }
-
-        /* ===================== CONTINUAR DE ONDE PAROU ===================== */
-        .continuar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 20px;
-            background-color: #193e8f;
-            border-radius: 16px;
-            padding: 28px 32px;
-            margin-bottom: 40px;
-            flex-wrap: wrap;
-        }
-
-        .continuar .rotulo {
-            display: inline-block;
-            font-size: 13px;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            color: #cdd8f2;
-            margin-bottom: 6px;
-        }
-
-        .continuar h2 {
-            color: #fff;
-            font-size: 28px;
-        }
-
-        .continuar p {
-            color: #cdd8f2;
-            margin-top: 4px;
-            font-size: 16px;
-        }
-
-        .btn-continuar {
-            padding: 14px 40px;
-            background-color: #ea3e44;
-            color: #fff;
-            font-weight: bold;
-            font-size: 17px;
-            text-decoration: none;
-            border-radius: 25px;
-            transition: transform 0.2s ease, background-color 0.3s ease;
-        }
-
-        .btn-continuar:hover {
-            background-color: #fff;
-            color: #193e8f;
-            transform: translateY(-2px);
-        }
-
-        /* ===================== GRADE DE CURSOS ===================== */
-        .grade-cursos {
+        .atual {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 24px;
-        }
-
-        .card-curso {
-            background-color: #fff;
-            border-radius: 14px;
-            overflow: hidden;
-            box-shadow: 0 4px 14px rgba(25, 62, 143, 0.08);
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .card-curso:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 24px rgba(25, 62, 143, 0.15);
-        }
-
-        .card-img {
-            background-color: #f2f5fc;
-            display: flex;
+            grid-template-columns: minmax(0, 1fr) 210px;
+            gap: 40px;
             align-items: center;
-            justify-content: center;
-            padding: 24px;
-            height: 150px;
+            padding: 44px;
+            border-radius: var(--raio-g);
+            background-color: var(--azul);
+            color: #dbe4f8;
         }
 
-        .card-img img {
-            max-height: 100%;
-            max-width: 60%;
-            object-fit: contain;
-        }
+        .atual h2 { color: #fff; font-size: clamp(30px, 3.4vw, 44px); font-weight: 800; }
+        .atual .desc { margin-top: 10px; }
+        .atual .partes { margin: 28px 0 10px; }
+        .atual .proxima { margin: 24px 0 20px; color: #fff; font-size: 20px; line-height: 1.4; }
+        .atual-img { padding: 26px; border-radius: var(--raio-g); background-color: #fff; }
+        .atual-img img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; transition: transform 0.6s var(--suave); }
+        .atual:hover .atual-img img { transform: scale(1.06) rotate(-2deg); }
 
-        .card-corpo {
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            flex: 1;
-        }
-
-        .card-corpo h3 {
-            font-size: 20px;
-            margin-bottom: 8px;
-        }
-
-        .card-desc {
-            color: #555;
-            font-size: 14px;
-            line-height: 1.5;
-            margin-bottom: 16px;
-            flex: 1;
-        }
-
-        /* ===================== BARRA DE PROGRESSO ===================== */
-        .progresso-info {
-            display: flex;
-            justify-content: space-between;
-            font-size: 13px;
-            color: #555;
-            margin-bottom: 6px;
-        }
-
-        .barra {
-            width: 100%;
-            height: 10px;
-            background-color: #e2e8f5;
-            border-radius: 6px;
-            overflow: hidden;
-            margin-bottom: 16px;
-        }
-
-        .barra-preenchida {
-            height: 100%;
-            background-color: #193e8f;
-            border-radius: 6px;
-            transition: width 0.6s ease;
-        }
-
-        /* ===================== BOTÕES DE CURSO ===================== */
-        .btn-curso {
-            display: inline-block;
-            text-align: center;
-            padding: 12px 20px;
-            background-color: #193e8f;
-            color: #eee;
-            font-weight: bold;
-            font-size: 15px;
-            text-decoration: none;
-            border: none;
-            border-radius: 25px;
-            cursor: pointer;
-            transition: background-color 0.4s ease;
-        }
-
-        .btn-curso:hover {
-            background-color: #ea3e44;
-        }
-
-        .btn-curso.concluido {
-            background-color: #2e8b57;
-        }
-
-        .btn-curso.concluido:hover {
-            background-color: #ea3e44;
-        }
-
-        .btn-curso.secundario {
-            background-color: #c0c0c0;
-            color: #193e8f;
-        }
-
-        .btn-curso.secundario:hover {
-            background-color: #a9a9a9;
-        }
-
-        /* ===================== PÁGINA DE AULA ===================== */
-        .aula-layout {
+        .geral {
             display: grid;
-            grid-template-columns: 280px 1fr;
-            gap: 28px;
-            align-items: start;
-        }
-
-        .aula-menu {
+            align-content: center;
+            justify-items: center;
+            gap: 22px;
+            padding: 32px 24px;
+            border-radius: var(--raio-g);
             background-color: #fff;
-            border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 4px 14px rgba(25, 62, 143, 0.08);
-            position: sticky;
-            top: 100px;
-        }
-
-        .aula-menu h2 {
-            font-size: 18px;
-            margin-bottom: 14px;
-        }
-
-        .aula-menu ol {
-            list-style: none;
-        }
-
-        .aula-menu li a {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 8px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            color: #333;
-            transition: background-color 0.2s ease;
-        }
-
-        .aula-menu li a:hover {
-            background-color: #f2f5fc;
-        }
-
-        .aula-menu li.ativa a {
-            background-color: #f2f5fc;
-            color: #193e8f;
-            font-weight: bold;
-        }
-
-        .marcador {
-            width: 14px;
-            height: 14px;
-            min-width: 14px;
-            border-radius: 50%;
-            border: 2px solid #c0c0c0;
-            display: inline-block;
-        }
-
-        .marcador.ok {
-            background-color: #2e8b57;
-            border-color: #2e8b57;
-        }
-
-        .aula-conteudo {
-            background-color: #fff;
-            border-radius: 14px;
-            padding: 32px;
-            box-shadow: 0 4px 14px rgba(25, 62, 143, 0.08);
-        }
-
-        .aula-breadcrumb {
-            font-size: 14px;
-            color: #777;
-            margin-bottom: 12px;
-        }
-
-        .aula-breadcrumb a {
-            color: #193e8f;
-            text-decoration: none;
-        }
-
-        .aula-breadcrumb a:hover {
-            color: #ea3e44;
-        }
-
-        .aula-conteudo h1 {
-            font-size: 28px;
-            margin-bottom: 20px;
-        }
-
-        .aula-texto {
-            color: #333;
-            font-size: 17px;
-            line-height: 1.7;
-        }
-
-        .aula-texto p {
-            color: #333;
-            margin-bottom: 14px;
-        }
-
-        .aula-acoes {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            margin-top: 32px;
-            padding-top: 20px;
-            border-top: 1px solid #eee;
-        }
-
-        /* ===================== ADMIN ===================== */
-        .resumo-admin {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .card-num {
-            background: #fff;
-            border-radius: 12px;
-            padding: 24px 20px;
             text-align: center;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            border-top: 4px solid #193e8f;
-        }
-
-        .card-num .num {
-            display: block;
-            font-size: 38px;
-            font-weight: 700;
-            color: #193e8f;
-            line-height: 1.1;
-        }
-
-        .card-num .rot {
-            display: block;
-            margin-top: 6px;
-            font-size: 14px;
-            color: #555;
-        }
-
-        .barra-busca {
-            margin-bottom: 24px;
-        }
-
-        .barra-busca form {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .barra-busca input {
-            flex: 1;
-            min-width: 220px;
-            padding: 12px 16px;
-            border: 2px solid #ccc;
-            border-radius: 8px;
-            font-family: 'Roboto', sans-serif;
-            font-size: 15px;
-        }
-
-        .barra-busca input:focus {
-            outline: none;
-            border-color: #193e8f;
-        }
-
-        .btn-buscar {
-            background: #193e8f;
-            color: #fff;
-            border: none;
-            padding: 12px 22px;
-            border-radius: 8px;
-            font-family: 'Roboto', sans-serif;
-            font-size: 15px;
-            font-weight: 500;
-            cursor: pointer;
-        }
-
-        .btn-buscar:hover { background: #142f6d; }
-
-        .btn-limpar {
-            color: #193e8f;
-            text-decoration: none;
-            font-size: 14px;
-            padding: 12px 10px;
-        }
-
-        .btn-limpar:hover { text-decoration: underline; }
-
-        .tabela-wrap {
-            background: #fff;
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-            overflow-x: auto;
-        }
-
-        .tabela-admin {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 640px;
-        }
-
-        .tabela-admin th,
-        .tabela-admin td {
-            padding: 14px 16px;
-            text-align: left;
-            border-bottom: 1px solid #eee;
-        }
-
-        .tabela-admin thead th {
-            background: #193e8f;
-            color: #fff;
-            font-weight: 500;
-            font-size: 14px;
-            position: sticky;
-            top: 0;
-        }
-
-        .tabela-admin .col-curso,
-        .tabela-admin .col-total { text-align: center; }
-
-        .tabela-admin tbody tr:hover { background: #f5f7fb; }
-
-        .cel-aluno { min-width: 180px; }
-
-        .nome-aluno {
-            display: block;
-            font-weight: 500;
-            color: #222;
-        }
-
-        .user-aluno {
-            display: block;
-            font-size: 13px;
-            color: #888;
-        }
-
-        .tag-adm {
-            display: inline-block;
-            margin-top: 4px;
-            background: #ea3e44;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 500;
-            padding: 2px 8px;
-            border-radius: 10px;
-            text-transform: uppercase;
-        }
-
-        .cel-curso { text-align: center; min-width: 110px; }
-
-        .mini-barra {
-            height: 8px;
-            background: #e6e6e6;
-            border-radius: 4px;
-            overflow: hidden;
-            margin: 0 auto 4px;
-            max-width: 90px;
-        }
-
-        .mini-preenchida {
-            height: 100%;
-            background: #193e8f;
-            border-radius: 4px;
-        }
-
-        .mini-preenchida.ok { background: #2e9e5b; }
-
-        .mini-texto {
-            font-size: 12px;
-            color: #666;
-        }
-
-        .cel-total {
-            text-align: center;
-            font-weight: 700;
-            color: #193e8f;
-            font-size: 16px;
-        }
-
-        .vazio {
-            padding: 30px;
-            text-align: center;
-            color: #888;
-        }
-
-        /* ===================== RESPONSIVO ===================== */
-        @media (max-width: 768px) {
-            nav {
-                padding: 12px 20px;
-            }
-
-            nav.scrolled {
-                max-width: calc(100% - 24px);
-                border-radius: 24px;
-            }
-
-            .logo img,
-            nav.scrolled .logo img { width: 100px; }
-
-            .saudacao h1 { font-size: 30px; }
-
-            .continuar {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-
-            .btn-continuar { width: 100%; text-align: center; }
-
-            .aula-layout {
-                grid-template-columns: 1fr;
-            }
-
-            .aula-menu {
-                position: static;
-            }
-
-            .resumo-admin {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 12px;
-            }
-
-            .card-num .num { font-size: 30px; }
-        }
-
-        /* --- Estilos do bloqueio sequencial de cursos --- */
-        .aviso-bloqueio {
-            background: #fff4e5;
-            border: 1px solid #ffcf99;
-            color: #8a4b00;
-            padding: 14px 18px;
-            border-radius: 8px;
-            margin: 0 0 20px;
-            font-size: 15px;
-        }
-        .card-curso.bloqueado { opacity: .7; }
-        .card-curso.bloqueado .card-img { position: relative; }
-        .card-curso.bloqueado .card-img img { filter: grayscale(100%); }
-        .card-curso .cadeado {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
-            font-size: 40px;
-            text-shadow: 0 2px 6px rgba(0,0,0,.4);
-        }
-        .msg-bloqueio {
-            font-size: 14px;
-            color: #8a4b00;
-            margin: 8px 0 12px;
-        }
-        .btn-curso.bloqueado {
-            background: #cccccc;
-            color: #666666;
-            cursor: not-allowed;
-            border: none;
-            width: 100%;
-            padding: 10px;
-            border-radius: 6px;
-            font: inherit;
-        }
-
-        /* ===================== MODAL OBRIGATÓRIO: TROCAR SENHA ===================== */
-        /* Mesmo visual do modal de login do index.php, porém sem opção de fechar. */
-        .senha-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 3000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            background-color: rgba(25, 62, 143, 0.35);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-        }
-
-        .senha-overlay.aberto {
-            display: flex;
-        }
-
-        .senha-card {
-            width: 100%;
-            max-width: 420px;
-            background-color: #ffffff;
-            border-radius: 20px;
-            padding: 44px 40px;
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
-        }
-
-        .senha-card .selo {
-            display: inline-block;
-            background: #eef4ff;
-            color: #193e8f;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .5px;
-            text-transform: uppercase;
-            padding: 6px 12px;
-            border-radius: 9999px;
-            margin-bottom: 14px;
-        }
-
-        .senha-card h2 {
-            font-size: 30px;
-            font-weight: 800;
-            color: #193e8f;
-            margin-bottom: 6px;
-        }
-
-        .senha-card .subtitulo {
-            color: #666;
-            font-size: 15px;
-            margin-bottom: 26px;
             line-height: 1.4;
         }
 
-        .senha-card .campo {
-            margin-bottom: 16px;
+        .geral strong { color: var(--azul); }
+
+        /* ===================== CAMINHO DAS AULAS ===================== */
+        .bloco { margin-top: 56px; }
+        .bloco > h2 { margin-bottom: 24px; font-size: 30px; font-weight: 800; }
+
+        .caminho {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 32px 0;
+            list-style: none;
+            overflow: hidden;
+            padding: 4px;
         }
 
-        .senha-card label {
-            display: block;
-            font-size: 13px;
-            font-weight: bold;
-            color: #193e8f;
-            margin-bottom: 6px;
-        }
+        .caminho li { position: relative; }
 
-        .senha-card input {
-            width: 100%;
-            padding: 14px 16px;
-            font-size: 15px;
-            color: #193e8f;
-            background-color: #f4f6fb;
-            border: 1px solid #dfe4f2;
-            border-radius: 10px;
-            outline: none;
-            font-family: 'Roboto', sans-serif;
-            transition: border-color 0.3s ease, box-shadow 0.3s ease;
-        }
-
-        .senha-card input:focus {
-            border-color: #193e8f;
-            box-shadow: 0 0 0 3px rgba(25, 62, 143, 0.15);
-        }
-
-        .senha-card .erro-msg {
-            display: none;
-            background-color: #fdeaea;
-            color: #ea3e44;
-            border: 1px solid #f5c6c8;
-            padding: 10px 14px;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: bold;
-            margin-bottom: 16px;
-        }
-
-        .senha-card .erro-msg.visivel {
-            display: block;
-        }
-
-        .senha-card .btn-trocar {
-            width: 100%;
-            padding: 15px;
-            margin-top: 8px;
-            font-size: 16px;
-            font-weight: bold;
-            color: #ffffff;
-            background-color: #193e8f;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            font-family: 'Roboto', sans-serif;
-            transition: background-color 0.4s ease;
-        }
-
-        .senha-card .btn-trocar:hover {
-            background-color: #ea3e44;
-        }
-
-        @media (max-width: 480px) {
-            .senha-card {
-                padding: 32px 24px;
-            }
-        }
-
-        /* ===================== MODAL: BOAS-VINDAS AO CURSO ===================== */
-        /* Mesmo visual dos demais modais, porém com opção de fechar (não é obrigatório). */
-        .boasvindas-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 3000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-            background-color: rgba(25, 62, 143, 0.35);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-        }
-
-        .boasvindas-overlay.aberto {
-            display: flex;
-        }
-
-        .boasvindas-card {
-            position: relative;
-            width: 100%;
-            max-width: 520px;
-            max-height: 85vh;
-            overflow-y: auto;
-            background-color: #ffffff;
-            border-radius: 20px;
-            padding: 44px 40px;
-            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
-        }
-
-        .boasvindas-card .selo {
-            display: inline-block;
-            background: #eef4ff;
-            color: #193e8f;
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: .5px;
-            text-transform: uppercase;
-            padding: 6px 12px;
-            border-radius: 9999px;
-            margin-bottom: 14px;
-        }
-
-        .boasvindas-card h2 {
-            font-size: 26px;
-            font-weight: 800;
-            color: #193e8f;
-            margin-bottom: 18px;
-            line-height: 1.3;
-        }
-
-        .boasvindas-card .boasvindas-texto p {
-            color: #444;
-            font-size: 15px;
-            line-height: 1.6;
-            margin-bottom: 14px;
-        }
-
-        .boasvindas-card .btn-fechar-x {
+        /* Linha até a próxima aula */
+        .caminho li:not(:last-child)::before {
+            content: "";
             position: absolute;
-            top: 18px;
-            right: 18px;
-            width: 34px;
-            height: 34px;
-            border: none;
+            top: 27px;
+            left: 56px;
+            right: 0;
+            height: 4px;
+            background-color: #cbd3e4;
+            transform-origin: left;
+            animation: crescer 0.5s calc(var(--i) * 70ms + 200ms) var(--suave) both;
+        }
+
+        .caminho li.feita:not(:last-child)::before { background-color: var(--verde); }
+
+        .caminho a, .caminho .travada { display: block; padding-right: 22px; border-radius: 14px; color: var(--texto); font-weight: 600; line-height: 1.35; text-decoration: none; }
+        .caminho .travada { color: var(--texto-2); font-weight: 400; }
+
+        .bola {
+            position: relative;
+            width: 58px;
+            height: 58px;
+            display: grid;
+            place-items: center;
+            margin-bottom: 12px;
             border-radius: 50%;
-            background: #f2f5fc;
-            color: #193e8f;
-            font-size: 18px;
-            line-height: 1;
-            cursor: pointer;
-            transition: background-color 0.3s ease;
+            background-color: #fff;
+            color: var(--azul);
+            font-size: 20px;
+            font-weight: 700;
+            transition: transform 0.35s var(--suave);
         }
 
-        .boasvindas-card .btn-fechar-x:hover {
-            background: #e2e8f5;
+        .bola svg { width: 26px; height: 26px; }
+        .feita .bola { background-color: var(--verde); color: #fff; }
+        .feita .bola svg { stroke-width: 2.8; }
+        .agora .bola { background-color: var(--vermelho); color: #fff; }
+        .agora .bola::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--vermelho); animation: pulsar 2s ease-out 4; opacity: 0; }
+        .travada .bola { background-color: #dfe3ec; color: var(--texto-2); }
+        .caminho a:hover { color: var(--azul); text-decoration: underline; text-underline-offset: 4px; }
+        .caminho a:hover .bola { transform: scale(1.1); }
+
+        @keyframes pulsar { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+
+        /* ===================== OUTROS MÓDULOS ===================== */
+        .modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; list-style: none; }
+
+        .modulo {
+            display: flex;
+            align-items: center;
+            gap: 22px;
+            padding: 24px;
+            border-radius: var(--raio-g);
+            background-color: #fff;
         }
 
-        .boasvindas-card .btn-trocar {
-            width: 100%;
-            padding: 15px;
-            margin-top: 8px;
-            font-size: 16px;
-            font-weight: bold;
-            color: #ffffff;
-            background-color: #193e8f;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            font-family: 'Roboto', sans-serif;
-            transition: background-color 0.4s ease;
+        .modulo > img { flex: none; width: 92px; height: 92px; padding: 12px; border-radius: 20px; background-color: var(--azul-suave); object-fit: contain; }
+        .modulo h3 { font-size: 23px; }
+        .modulo p { margin: 4px 0 0; font-size: 17px; line-height: 1.4; }
+        .modulo .btn-acao { margin-top: 12px; }
+        .estado { color: #1c5c38; font-weight: 700; }
+        .estado svg { width: 20px; height: 20px; margin-right: 2px; vertical-align: -4px; stroke-width: 2.8; }
+        .bloqueado { background-color: #e4e7ee; }
+        .bloqueado > img { background-color: #eef0f5; filter: grayscale(1); opacity: 0.6; }
+        .bloqueado h3, .bloqueado .estado { color: var(--texto-2); }
+
+        .boasvindas-texto p { margin-bottom: 14px; }
+        #boasVindasOverlay .btn, #senhaOverlay .btn { width: 100%; margin-top: 8px; }
+
+        @media (max-width: 1150px) {
+            .destaque { grid-template-columns: minmax(0, 1fr); }
+            .geral { grid-template-columns: auto 1fr; justify-items: start; text-align: left; padding: 24px 32px; }
+            .geral .anel { width: 116px; }
+            .geral .anel::before { inset: 11px; }
+            .geral .anel strong { font-size: 28px; }
         }
 
-        .boasvindas-card .btn-trocar:hover {
-            background-color: #ea3e44;
-        }
+        @media (max-width: 640px) {
+            .atual { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 28px 24px; }
+            .atual-img { order: -1; justify-self: start; width: 104px; padding: 14px; border-radius: 20px; }
+            .atual .btn { width: 100%; }
+            .bloco { margin-top: 44px; }
 
-        @media (max-width: 480px) {
-            .boasvindas-card {
-                padding: 32px 24px;
-            }
+            /* No celular o caminho desce em vez de seguir para o lado */
+            .caminho { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+            .caminho a, .caminho .travada { display: flex; align-items: center; gap: 16px; padding-right: 0; }
+            .bola { flex: none; margin: 0; }
+            .caminho li:not(:last-child)::before { top: 58px; left: 27px; right: auto; width: 4px; height: 18px; transform-origin: top; animation: none; }
+            .modulo { padding: 20px; gap: 16px; }
+            .modulo > img { width: 76px; height: 76px; }
         }
     </style>
 </head>
-<body class="no-select">
+<body class="app no-select" data-bloqueios>
 
-    <nav>
-        <div class="logo">
-            <a href="dashboard.php"><img src="img/logo.png" alt="Logo do Telecentro"></a>
-        </div>
-        <div class="elem">
-            <ul>
-                <a href="dashboard.php"><li>MEU PAINEL</li></a>
-                <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
-                    <li class="dropdown">
-                        <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
-                        <ul class="dropdown-menu">
-                            <li><a href="admin.php">Painel Admin</a></li>
-                            <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
-                        </ul>
-                    </li>
-                <?php endif; ?>
-                <a href="index.php"><li>INÍCIO</li></a>
-            </ul>
-        </div>
-        <a class="b_login" href="logout.php">Sair</a>
-    </nav>
+    <?php $pagina = 'painel'; include 'menu.php'; ?>
 
-    <main>
-        <!-- Saudação -->
-        <header class="saudacao">
-            <h1>Olá, <?= htmlspecialchars($aluno_nome) ?>!</h1>
-            <p><?= htmlspecialchars($frase_do_dia) ?></p>
+    <?php
+        /* Só para exibição: números do módulo atual e do curso inteiro */
+        $aulas_total = $aulas_feitas_total = 0;
+        foreach ($CURSOS as $id => $c) {
+            $t = total_aulas($CURSOS, $id);
+            $aulas_total += $t;
+            $aulas_feitas_total += aulas_concluidas_todas($CURSOS, $id, $progresso) ? $t : min($t, count($feitas[$id] ?? []));
+        }
+        $percentual_total = $aulas_total > 0 ? round($aulas_feitas_total / $aulas_total * 100) : 0;
+        $SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+        if ($modulo_atual !== null) {
+            $curso        = $CURSOS[$modulo_atual];
+            $total        = total_aulas($CURSOS, $modulo_atual);
+            $tem_quiz     = curso_tem_quiz($CURSOS, $modulo_atual);
+            $nota_quiz    = melhor_nota_quiz($modulo_atual, $progresso);
+            $url_curso    = 'curso.php?curso=' . urlencode($modulo_atual) . '&amp;aula=';
+            $url_quiz     = 'quiz.php?curso=' . urlencode($modulo_atual);
+            $aulas_feitas = $feitas[$modulo_atual] ?? [];
+            $aulas_ok     = aulas_concluidas_todas($CURSOS, $modulo_atual, $progresso);
+
+            // Próxima aula = a primeira que ainda não foi concluída
+            $proxima    = null;
+            $concluidas = 0;
+            for ($n = 1; $n <= $total; $n++) {
+                if (isset($aulas_feitas[$n])) $concluidas++;
+                elseif ($proxima === null)    $proxima = $n;
+            }
+            if ($aulas_ok) { $proxima = null; $concluidas = $total; }
+        }
+    ?>
+
+    <main class="pagina">
+        <header class="cabecalho entra">
+            <div>
+                <h1>Olá, <?= htmlspecialchars($aluno_nome) ?>!</h1>
+                <p><?= htmlspecialchars($frase_do_dia) ?></p>
+            </div>
         </header>
 
-        <!-- Aviso de curso bloqueado -->
-        <?php if (isset($_GET['bloqueado']) && isset($CURSOS[$_GET['bloqueado']])):
+        <!-- Aviso de módulo bloqueado (vem de curso.php/quiz.php) -->
+        <?php if (isset($_GET['bloqueado']) && is_string($_GET['bloqueado']) && isset($CURSOS[$_GET['bloqueado']])):
             $nome_bloqueado  = $CURSOS[$_GET['bloqueado']]['nome'];
             $nome_requisito  = curso_anterior_nome($CURSOS, $_GET['bloqueado']);
         ?>
-            <div class="aviso-bloqueio" role="alert">
-                🔒 O curso <strong><?= htmlspecialchars($nome_bloqueado) ?></strong> ainda está bloqueado.
+            <div class="aviso atencao" role="alert">
+                O módulo <strong><?= htmlspecialchars($nome_bloqueado) ?></strong> ainda está bloqueado.
                 <?php if ($nome_requisito): ?>
-                    Conclua o módulo <strong><?= htmlspecialchars($nome_requisito) ?></strong> para liberá-lo.
+                    Conclua <strong><?= htmlspecialchars($nome_requisito) ?></strong> para liberá-lo.
                 <?php endif; ?>
             </div>
         <?php endif; ?>
 
-        <!-- Continuar de onde parou -->
-        <?php if ($continuar): ?>
-            <section class="continuar" aria-label="Continuar de onde parou">
-                <div class="continuar-texto">
-                    <span class="rotulo">Continuar de onde parou</span>
-                    <h2><?= htmlspecialchars($continuar['nome']) ?></h2>
-                    <p>Retomar na Aula <?= (int)$continuar['aula'] ?></p>
+        <?php if (empty($CURSOS)): ?>
+            <p class="aviso atencao">Nenhum módulo disponível no momento.</p>
+        <?php else: ?>
+
+        <div class="destaque">
+            <?php if ($terminou_tudo): ?>
+                <!-- Todos os módulos concluídos -->
+                <section class="atual no-azul entra" style="--i: 1; grid-template-columns: minmax(0, 1fr)">
+                    <div>
+                        <h2>Parabéns, você concluiu todos os módulos!</h2>
+                        <?php if ($tem_certificado): ?>
+                            <p class="proxima">Procure a equipe do Telecentro para pedir o seu certificado.</p>
+                        <?php endif; ?>
+                        <p>As aulas continuam aqui para você revisar quando quiser.</p>
+                    </div>
+                </section>
+            <?php else: ?>
+                <!-- Módulo atual -->
+                <section class="atual no-azul entra" style="--i: 1" aria-labelledby="tituloAtual">
+                    <div>
+                        <h2 id="tituloAtual"><?= htmlspecialchars($curso['nome']) ?></h2>
+                        <p class="desc"><?= htmlspecialchars($curso['descricao']) ?></p>
+
+                        <?php if ($total === 0): ?>
+                            <p class="proxima"><strong>As aulas deste módulo ainda não foram publicadas.</strong></p>
+                        <?php else: ?>
+                            <div class="partes" aria-hidden="true">
+                                <?php for ($n = 1; $n <= $total; $n++): ?>
+                                    <i style="--i: <?= $n ?>" class="<?= $aulas_ok || isset($aulas_feitas[$n]) ? 'feita' : '' ?>"></i>
+                                <?php endfor; ?>
+                            </div>
+                            <p><?= $concluidas ?> de <?= $total ?> <?= $total === 1 ? 'aula concluída' : 'aulas concluídas' ?></p>
+
+                            <?php if ($aulas_ok): ?>
+                                <p class="proxima">
+                                    <?php if ($nota_quiz > 0): ?>
+                                        Sua melhor nota no quiz foi <?= round($nota_quiz) ?>%. Você precisa de <?= $curso['nota_minima_quiz'] ?>% para concluir o módulo.
+                                    <?php else: ?>
+                                        Falta só o quiz. Acerte pelo menos <?= $curso['nota_minima_quiz'] ?>% para concluir o módulo.
+                                    <?php endif; ?>
+                                </p>
+                                <a class="btn" href="<?= $url_quiz ?>"><?= $nota_quiz > 0 ? 'Refazer o quiz' : 'Fazer o quiz' ?> <?= $SETA ?></a>
+                            <?php else: ?>
+                                <p class="proxima">Próxima aula: <strong><?= htmlspecialchars($curso['aulas'][$proxima - 1]['titulo']) ?></strong></p>
+                                <a class="btn" href="<?= $url_curso . $proxima ?>">
+                                    <?= $concluidas > 0 ? 'Continuar na aula ' . $proxima : 'Começar módulo' ?> <?= $SETA ?>
+                                </a>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </div>
+                    <div class="atual-img"><img src="<?= htmlspecialchars($curso['imagem']) ?>" alt=""></div>
+                </section>
+            <?php endif; ?>
+
+            <!-- Total do curso -->
+            <section class="geral entra" style="--i: 2" aria-label="Seu progresso no curso inteiro">
+                <div class="anel" style="--valor: <?= $percentual_total ?>; --cor: <?= $percentual_total == 100 ? 'var(--verde)' : 'var(--vermelho)' ?>">
+                    <strong data-contar><?= $percentual_total ?>%</strong>
                 </div>
-                <a class="btn-continuar"
-                   href="curso.php?curso=<?= urlencode($continuar['curso_id']) ?>&amp;aula=<?= (int)$continuar['aula'] ?>">
-                    Continuar
-                </a>
+                <p>
+                    <strong><?= $aulas_feitas_total ?> de <?= $aulas_total ?></strong> aulas do curso<br>
+                    <strong><?= $modulos_concluidos ?> de <?= count($CURSOS) ?></strong> módulos concluídos
+                </p>
+            </section>
+        </div>
+
+        <?php if ($modulo_atual !== null && $total > 0): ?>
+            <!-- Caminho das aulas do módulo atual -->
+            <section class="bloco" aria-labelledby="tituloAulas">
+                <h2 id="tituloAulas">Aulas do módulo</h2>
+                <ol class="caminho">
+                    <?php foreach ($curso['aulas'] as $i => $aula):
+                        $n     = $i + 1;
+                        $feita = $aulas_ok || isset($aulas_feitas[$n]);
+                    ?>
+                        <li class="entra <?= $feita ? 'feita' : ($n === $proxima ? 'agora' : '') ?>" style="--i: <?= $i ?>">
+                            <a href="<?= $url_curso . $n ?>">
+                                <span class="bola" aria-hidden="true"><?= $feita ? $ICONE_OK : $n ?></span>
+                                <span><?= htmlspecialchars($aula['titulo']) ?><?php if ($feita): ?><span class="so-leitor"> (concluída)</span><?php endif; ?></span>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                    <?php if ($tem_quiz): ?>
+                        <li class="entra <?= $aulas_ok ? 'agora' : '' ?>" style="--i: <?= $total ?>">
+                            <?php if ($aulas_ok): ?>
+                                <a href="<?= $url_quiz ?>"><span class="bola" aria-hidden="true">?</span><span>Quiz do módulo</span></a>
+                            <?php else: ?>
+                                <span class="travada"><span class="bola"><?= $ICONE_CADEADO ?></span><span>Quiz, liberado ao terminar as aulas</span></span>
+                            <?php endif; ?>
+                        </li>
+                    <?php endif; ?>
+                </ol>
             </section>
         <?php endif; ?>
 
-        <!-- Lista de cursos -->
-        <section class="cursos" aria-label="Seus cursos">
-            <h2 class="titulo-secao">Módulos</h2>
-
-            <div class="grade-cursos">
-                <?php foreach ($CURSOS as $curso_id => $curso):
-                    $total       = count($curso['aulas']);
-                    $concluidas  = isset($progresso[$curso_id]) ? (int)$progresso[$curso_id]['concluidas'] : 0;
-                    $percentual  = $total > 0 ? round(($concluidas / $total) * 100) : 0;
-                    $ultima      = isset($progresso[$curso_id]) ? (int)$progresso[$curso_id]['ultima_aula'] : 0;
-                    $proxima     = min($ultima + 1, $total);
-                    $aulas_ok    = $concluidas >= $total && $total > 0;
-                    $terminou    = curso_concluido($CURSOS, $curso_id, $progresso); // aulas + quiz aprovado
-                    $falta_quiz  = $aulas_ok && !$terminou; // aulas feitas, quiz pendente
-                    $liberado    = curso_liberado($CURSOS, $curso_id, $progresso);
-                    $requisito   = curso_anterior_nome($CURSOS, $curso_id);
-                ?>
-                    <article class="card-curso <?= $liberado ? '' : 'bloqueado' ?>">
-                        <div class="card-img">
-                            <img src="<?= htmlspecialchars($curso['imagem']) ?>" alt="<?= htmlspecialchars($curso['nome']) ?>">
-                            <?php if (!$liberado): ?>
-                                <span class="cadeado" aria-hidden="true">🔒</span>
-                            <?php endif; ?>
-                        </div>
-                        <div class="card-corpo">
-                            <h3><?= htmlspecialchars($curso['nome']) ?></h3>
-                            <p class="card-desc"><?= htmlspecialchars($curso['descricao']) ?></p>
-
-                            <?php if (!$liberado): ?>
-                                <!-- Curso bloqueado -->
-                                <p class="msg-bloqueio">
-                                    🔒 Bloqueado
-                                    <?php if ($requisito): ?>
-                                        — conclua <strong><?= htmlspecialchars($requisito) ?></strong> para liberar.
-                                    <?php endif; ?>
-                                </p>
-                                <button class="btn-curso bloqueado" type="button" disabled aria-disabled="true">
-                                    Módulo bloqueado
-                                </button>
-                            <?php else: ?>
-                                <!-- Barra de progresso -->
-                                <div class="progresso-info">
-                                    <span><?= $concluidas ?> de <?= $total ?> aulas</span>
-                                    <span><?= $percentual ?>%</span>
-                                </div>
-                                <div class="barra" role="progressbar"
-                                     aria-valuenow="<?= $percentual ?>" aria-valuemin="0" aria-valuemax="100">
-                                    <div class="barra-preenchida" style="width: <?= $percentual ?>%"></div>
-                                </div>
-
+        <?php if (count($CURSOS) > 1 || $terminou_tudo): ?>
+            <section class="bloco" aria-labelledby="tituloModulos">
+                <h2 id="tituloModulos"><?= $terminou_tudo ? 'Módulos' : 'Outros módulos' ?></h2>
+                <ul class="modulos">
+                    <?php foreach ($CURSOS as $curso_id => $c):
+                        if ($curso_id === $modulo_atual) continue;
+                        $terminou = curso_concluido($CURSOS, $curso_id, $progresso); // aulas + quiz aprovado
+                    ?>
+                        <li class="modulo <?= $terminou ? '' : 'bloqueado' ?>">
+                            <img src="<?= htmlspecialchars($c['imagem']) ?>" alt="">
+                            <div>
+                                <h3><?= htmlspecialchars($c['nome']) ?></h3>
                                 <?php if ($terminou): ?>
-                                    <a class="btn-curso concluido"
-                                       href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=1">
-                                        Concluído — revisar
-                                    </a>
-                                <?php elseif ($falta_quiz): ?>
-                                    <a class="btn-curso"
-                                       href="quiz.php?curso=<?= urlencode($curso_id) ?>">
-                                        Fazer o quiz →
-                                    </a>
-                                <?php elseif ($concluidas > 0): ?>
-                                    <a class="btn-curso"
-                                       href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $proxima ?>">
-                                        Continuar (Aula <?= $proxima ?>)
-                                    </a>
+                                    <p>
+                                        <span class="estado"><?= $ICONE_OK ?> Concluído</span><?php if (curso_tem_quiz($CURSOS, $curso_id)): ?>, com <?= round(melhor_nota_quiz($curso_id, $progresso)) ?>% de acertos no quiz<?php endif; ?>
+                                    </p>
+                                    <a class="btn-acao" href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=1">Revisar<span class="so-leitor"> <?= htmlspecialchars($c['nome']) ?></span></a>
                                 <?php else: ?>
-                                    <a class="btn-curso"
-                                       href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=1">
-                                        Começar Módulo
-                                    </a>
+                                    <p><span class="estado"><?= $ICONE_CADEADO ?> Bloqueado.</span> Conclua <strong><?= htmlspecialchars(curso_anterior_nome($CURSOS, $curso_id)) ?></strong> para liberar.</p>
                                 <?php endif; ?>
-                            <?php endif; ?>
-                        </div>
-                    </article>
-                <?php endforeach; ?>
-            </div>
-        </section>
+                            </div>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
+        <?php endif; ?>
     </main>
 
-    <!-- ===== MODAL OBRIGATÓRIO: TROCAR SENHA (primeiro acesso) ===== -->
-    <div class="senha-overlay <?= $precisa_trocar_senha ? 'aberto' : '' ?>" id="senhaOverlay">
-        <div class="senha-card" role="dialog" aria-modal="true" aria-labelledby="tituloSenha">
-            <span class="selo">Primeiro acesso</span>
-            <h2 id="tituloSenha">Troque sua senha</h2>
-            <p class="subtitulo">
-                Por segurança, você está usando a senha padrão. Defina uma senha nova
-                antes de continuar navegando pela plataforma.
-            </p>
+    <!-- ===== JANELA OBRIGATÓRIA: TROCAR SENHA (primeiro acesso) ===== -->
+    <div class="modal-overlay <?= $precisa_trocar_senha ? 'aberto' : '' ?>" id="senhaOverlay">
+        <div class="modal-box" style="max-width: 500px" role="dialog" aria-modal="true" aria-labelledby="tituloSenha">
+            <h2 id="tituloSenha">Crie a sua senha</h2>
+            <p class="modal-sub" style="margin-top: 8px">Este é o seu primeiro acesso. Antes de começar, troque a senha padrão por uma só sua.</p>
 
-            <div class="erro-msg <?= $senha_erro_msg !== '' ? 'visivel' : '' ?>">
-                <?= htmlspecialchars($senha_erro_msg) ?>
-            </div>
+            <div class="erro-msg <?= $senha_erro_msg !== '' ? 'visivel' : '' ?>" role="alert"><?= htmlspecialchars($senha_erro_msg) ?></div>
 
             <form action="trocar_senha.php" method="POST">
                 <div class="campo">
                     <label for="nova_senha">Nova senha</label>
-                    <input type="password" id="nova_senha" name="nova_senha"
+                    <input type="password" id="nova_senha" name="nova_senha" autocomplete="new-password"
                            placeholder="Digite a nova senha" minlength="4" required>
+                    <p class="campo-dica">Use pelo menos 4 letras ou números.</p>
                 </div>
-
                 <div class="campo">
                     <label for="confirmar_senha">Confirmar nova senha</label>
-                    <input type="password" id="confirmar_senha" name="confirmar_senha"
+                    <input type="password" id="confirmar_senha" name="confirmar_senha" autocomplete="new-password"
                            placeholder="Repita a nova senha" minlength="4" required>
                 </div>
-
-                <button type="submit" class="btn-trocar">Salvar nova senha</button>
+                <button type="submit" class="btn">Salvar nova senha</button>
             </form>
         </div>
     </div>
 
-    <!-- ===== MODAL: BOAS-VINDAS AO CURSO (exibido após trocar a senha pela 1ª vez) ===== -->
-    <div class="boasvindas-overlay <?= $senha_trocada_ok ? 'aberto' : '' ?>" id="boasVindasOverlay">
-        <div class="boasvindas-card" role="dialog" aria-modal="true" aria-labelledby="tituloBoasVindas">
-            <button type="button" class="btn-fechar-x" id="fecharBoasVindas" aria-label="Fechar">&times;</button>
-            <span class="selo">Senha alterada com sucesso</span>
-            <h2 id="tituloBoasVindas">Bem-vindo ao Curso de Informática Básica</h2>
+    <!-- ===== JANELA: BOAS-VINDAS (depois de trocar a senha pela 1ª vez) ===== -->
+    <div class="modal-overlay <?= $senha_trocada_ok ? 'aberto' : '' ?>" id="boasVindasOverlay">
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="tituloBoasVindas">
+            <p class="aviso sucesso">Senha alterada com sucesso.</p>
+            <h2 id="tituloBoasVindas" style="margin-bottom: 18px">Bem-vindo ao Curso de Informática Básica</h2>
 
             <div class="boasvindas-texto">
                 <p>Neste curso, você aprenderá a utilizar o computador de forma simples, prática e segura.</p>
@@ -1253,76 +466,41 @@
                 <p>Ao final do curso, você estará preparado para criar e organizar pastas, utilizar recursos básicos da internet, elaborar documentos no Word e criar planilhas simples no Excel.</p>
             </div>
 
-            <button type="button" class="btn-trocar" id="comecarBoasVindas">Vamos começar!</button>
+            <button type="button" class="btn" id="comecarBoasVindas">Vamos começar!</button>
         </div>
     </div>
 
+    <script src="js/app.js?v=<?= filemtime(__DIR__ . '/js/app.js') ?>"></script>
     <script>
-        // Bloqueios (menu de contexto e F12)
-        document.addEventListener('contextmenu', function (e) {
-            e.preventDefault();
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.keyCode === 123) { // F12
-                e.preventDefault();
-            }
-        });
-
-        // ===== Efeito de encolher/opacar a navbar ao rolar =====
-        const navbar = document.querySelector("nav");
-        function handleNavScroll() {
-            if (window.scrollY > 40) {
-                navbar.classList.add("scrolled");
-            } else {
-                navbar.classList.remove("scrolled");
-            }
+        const foraDaJanela = document.querySelectorAll('.topo-logo, .menu, main');
+        function travarFundo(travar) {
+            document.body.style.overflow = travar ? 'hidden' : '';
+            foraDaJanela.forEach(function (el) { el.inert = travar; });
         }
-        window.addEventListener("scroll", handleNavScroll);
-        handleNavScroll();
 
-        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
-        document.querySelectorAll('.dropdown').forEach(function (dd) {
-            const toggle = dd.querySelector('.dropdown-toggle');
-            toggle.addEventListener('click', function (e) {
-                e.stopPropagation();
-                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
-                    if (outro !== dd) outro.classList.remove('aberto');
-                });
-                dd.classList.toggle('aberto');
-            });
-        });
-        document.addEventListener('click', function () {
-            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
-                dd.classList.remove('aberto');
-            });
-        });
-
-        // ===== Modal obrigatório de troca de senha =====
+        // ===== Troca de senha obrigatória =====
         // Sem botão de fechar, sem clique fora e sem ESC: o aluno precisa trocar a senha.
         if (document.getElementById('senhaOverlay').classList.contains('aberto')) {
-            document.body.style.overflow = 'hidden';
+            travarFundo(true);
+            document.getElementById('nova_senha').focus();
         }
 
-        // ===== Modal de boas-vindas (exibido após trocar a senha) =====
-        // Este pode ser fechado pelo aluno: botão X, botão "Vamos começar!",
-        // clique fora do card ou tecla ESC.
+        // ===== Boas-vindas: fecha no botão, clicando fora ou com ESC =====
         const boasVindasOverlay = document.getElementById('boasVindasOverlay');
         function fecharBoasVindas() {
             boasVindasOverlay.classList.remove('aberto');
-            document.body.style.overflow = '';
+            travarFundo(false);
         }
         if (boasVindasOverlay.classList.contains('aberto')) {
-            document.body.style.overflow = 'hidden';
+            travarFundo(true);
+            document.getElementById('comecarBoasVindas').focus();
         }
-        document.getElementById('fecharBoasVindas').addEventListener('click', fecharBoasVindas);
         document.getElementById('comecarBoasVindas').addEventListener('click', fecharBoasVindas);
         boasVindasOverlay.addEventListener('click', function (e) {
             if (e.target === boasVindasOverlay) fecharBoasVindas();
         });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && boasVindasOverlay.classList.contains('aberto')) {
-                fecharBoasVindas();
-            }
+            if (e.key === 'Escape' && boasVindasOverlay.classList.contains('aberto')) fecharBoasVindas();
         });
     </script>
 </body>

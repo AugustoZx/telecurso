@@ -101,519 +101,262 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap">
+    <link rel="stylesheet" href="css/app.css?v=<?= filemtime(__DIR__ . '/css/app.css') ?>">
     <link rel="shortcut icon" type="imagex/png" href="https://salesianossp.org.br/ositaquera/wp-content/uploads/2024/03/wp-favicon-pvi-os-150x150.webp">
     <title><?= htmlspecialchars($curso['nome']) ?> — Aula <?= $aula_num ?></title>
     <style>
-        /* ===================== BASE ===================== */
-        .no-select {
-            -webkit-user-select: none;
-            -moz-user-select: none;
-            -ms-user-select: none;
-            user-select: none;
-        }
+        /* ===================== CAPA DA AULA ===================== */
+        .capa { padding: 40px 48px 44px; background-color: var(--azul); color: #dbe4f8; }
+        .capa-dentro, .corpo { max-width: 1200px; margin: 0 auto; }
+        .capa .voltar { color: #fff; }
+        .capa h1 { max-width: 22ch; margin-top: 12px; color: #fff; font-size: clamp(34px, 4.6vw, 58px); font-weight: 800; letter-spacing: -0.03em; }
+        .posicao { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 19px; }
+        .posicao .etiqueta { background-color: var(--verde-claro); color: #1c5c38; }
+        .capa .partes { max-width: 640px; margin-top: 30px; }
 
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: 'Roboto', sans-serif;
-            color: #193e8f;
-        }
+        /* Quanto da aula já foi lido */
+        .leitura { position: sticky; top: 0; z-index: 50; height: 6px; background-color: var(--azul-escuro); }
+        .leitura i { display: block; height: 100%; background-color: var(--vermelho); transform: scaleX(0); transform-origin: left; }
 
-        body {
-            background-color: #eee;
-        }
+        /* ===================== CORPO ===================== */
+        .corpo { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 56px; padding: 48px 48px 80px; align-items: start; }
 
-        /* ===================== NAVBAR (padrão, igual ao index) =====================
-           Estado inicial: transparente, largura cheia, colada no topo.
-           Ao rolar (classe .scrolled via JS): vira uma pílula branca translúcida,
-           arredondada, com sombra e recuada nas laterais. */
-        nav {
-            position: fixed;
-            top: 0;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 100%;
-            max-width: 100%;
-            z-index: 1000;
+        .folha { padding: 48px 56px; border-radius: var(--raio-g); background-color: #fff; }
 
+        /* O texto vem do editor em admin_cursos.php */
+        .aula-texto { max-width: 68ch; font-size: 20px; line-height: 1.7; overflow-wrap: anywhere; }
+        .aula-texto > :first-child { margin-top: 0; }
+        .aula-texto p { margin-bottom: 20px; }
+        .aula-texto p:has(> br:only-child) { display: none; }
+        .aula-texto h2, .aula-texto h3, .aula-texto h4 { margin: 44px 0 14px; font-weight: 700; }
+        .aula-texto h2 { font-size: 31px; }
+        .aula-texto h3 { font-size: 26px; }
+        .aula-texto h4 { font-size: 22px; }
+        .aula-texto ul, .aula-texto ol { margin: 0 0 24px; padding-left: 1.5em; }
+        .aula-texto li { margin-bottom: 10px; padding-left: 6px; }
+        .aula-texto li::marker { color: var(--vermelho); font-weight: 700; }
+        .aula-texto li[data-list="bullet"] { list-style-type: disc; }
+        .aula-texto a { color: var(--azul); font-weight: 600; text-underline-offset: 3px; }
+        .aula-texto strong { color: var(--azul); }
+        .aula-texto blockquote { margin: 28px 0; padding: 22px 26px; border-radius: var(--raio-m); background-color: var(--azul-claro); color: var(--azul-escuro); font-weight: 500; }
+        .aula-texto blockquote > :last-child { margin-bottom: 0; }
+        .aula-texto img, .aula-texto video { display: block; max-width: 100%; height: auto; margin: 28px 0; border-radius: var(--raio-m); }
+        .aula-texto video { width: 100%; background-color: #000; }
+
+        .acoes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--linha); }
+        .acoes form { margin-left: auto; }
+
+        /* ===================== LISTA DE AULAS ===================== */
+        .lista-aulas { position: sticky; top: 30px; }
+        .lista-aulas h2 { margin-bottom: 14px; font-size: 21px; font-weight: 700; }
+        .btn-lista { display: none; }
+        .aulas { max-height: calc(100vh - 110px); overflow-y: auto; list-style: none; }
+
+        .aulas a, .aulas .travada {
             display: flex;
             align-items: center;
-            justify-content: space-around;
-
-            padding: 16px 40px;
-            background-color: transparent;
-            backdrop-filter: blur(0px);
-            -webkit-backdrop-filter: blur(0px);
-            border-radius: 0;
-            box-shadow: none;
-
-            transition:
-                max-width 0.4s ease,
-                padding 0.4s ease,
-                top 0.4s ease,
-                background-color 0.4s ease,
-                backdrop-filter 0.4s ease,
-                border-radius 0.4s ease,
-                box-shadow 0.4s ease;
-        }
-
-        nav.scrolled {
-            top: 14px;
-            max-width: 1200px;
-            padding: 10px 32px;
-            background-color: rgba(255, 255, 255, 0.6);
-            backdrop-filter: blur(15px);
-            -webkit-backdrop-filter: blur(15px);
-            border-radius: 9999px;
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.1);
-        }
-
-        .logo img {
-            width: 150px;
-            display: block;
-            transition: width 0.4s ease;
-        }
-
-        nav.scrolled .logo img {
-            width: 120px;
-        }
-
-        .elem ul {
-            display: flex;
-            gap: 25px;
-        }
-
-        .elem ul a {
-            text-decoration: none;
-            font-weight: bold;
-        }
-
-        .elem ul a li {
-            list-style: none;
-            transition: color 0.3s ease;
-        }
-
-        .elem ul a li:hover {
-            color: #ea3e44;
-        }
-
-        /* ===== Dropdown ADMIN ===== */
-        .elem ul li.dropdown {
-            list-style: none;
-            position: relative;
-        }
-
-        .dropdown-toggle {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            font-weight: bold;
-            cursor: pointer;
-            transition: color 0.3s ease;
-        }
-
-        .dropdown-toggle .seta {
-            font-size: 11px;
-            transition: transform 0.2s ease;
-        }
-
-        .dropdown-toggle:hover {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle {
-            color: #ea3e44;
-        }
-
-        .dropdown.aberto .dropdown-toggle .seta {
-            transform: rotate(180deg);
-        }
-
-        .dropdown .dropdown-menu {
-            position: absolute;
-            top: calc(100% + 16px);
-            left: 50%;
-            transform: translateX(-50%);
-            background-color: #ffffff;
-            border-radius: 12px;
-            box-shadow: 0 12px 30px rgba(25, 62, 143, 0.18);
-            padding: 8px;
-            min-width: 200px;
-            display: none;
-            z-index: 1100;
-        }
-
-        .dropdown.aberto .dropdown-menu {
-            display: block;
-        }
-
-        .dropdown-menu li {
-            list-style: none;
-        }
-
-        .dropdown-menu li a {
-            display: block;
-            padding: 10px 14px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: bold;
-            text-decoration: none;
-            color: #193e8f;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-
-        .dropdown-menu li a:hover {
-            background-color: #f2f5fc;
-            color: #ea3e44;
-        }
-
-        .dropdown-menu li a.ativo {
-            background-color: #eef4ff;
-        }
-
-        .b_login {
-            padding: 10px 30px;
-            background-color: #193e8f;
-            font-size: 17px;
-            border: none;
-            border-radius: 25px;
-            color: #eee;
-            font-weight: bold;
-            text-decoration: none;
-            transition: background-color 0.5s ease, padding 0.4s ease;
-        }
-
-        .b_login:hover {
-            background-color: #ea3e44;
-        }
-
-        nav.scrolled .b_login {
-            padding: 8px 26px;
-        }
-
-        /* ===================== MAIN ===================== */
-        main {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 110px 16px 60px;
-        }
-
-        /* ===================== PÁGINA DE AULA ===================== */
-        .aula-layout {
-            display: grid;
-            grid-template-columns: 280px 1fr;
-            gap: 28px;
-            align-items: start;
-        }
-
-        .aula-menu {
-            background-color: #fff;
+            gap: 14px;
+            padding: 10px 12px;
             border-radius: 14px;
-            padding: 22px;
-            box-shadow: 0 4px 14px rgba(25, 62, 143, 0.08);
-            position: sticky;
-            top: 100px;
-        }
-
-        .aula-menu h2 {
-            font-size: 18px;
-            margin-bottom: 14px;
-        }
-
-        .aula-menu ol {
-            list-style: none;
-        }
-
-        .aula-menu li a {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 8px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-size: 14px;
-            color: #333;
-            transition: background-color 0.2s ease;
-        }
-
-        .aula-menu li a:hover {
-            background-color: #f2f5fc;
-        }
-
-        .aula-menu li.ativa a {
-            background-color: #f2f5fc;
-            color: #193e8f;
-            font-weight: bold;
-        }
-
-        .marcador {
-            width: 14px;
-            height: 14px;
-            min-width: 14px;
-            border-radius: 50%;
-            border: 2px solid #c0c0c0;
-            display: inline-block;
-        }
-
-        .marcador.ok {
-            background-color: #2e8b57;
-            border-color: #2e8b57;
-        }
-
-        .aula-conteudo {
-            background-color: #fff;
-            border-radius: 14px;
-            padding: 32px;
-            box-shadow: 0 4px 14px rgba(25, 62, 143, 0.08);
-        }
-
-        .aula-breadcrumb {
-            font-size: 14px;
-            color: #777;
-            margin-bottom: 12px;
-        }
-
-        .aula-breadcrumb a {
-            color: #193e8f;
-            text-decoration: none;
-        }
-
-        .aula-breadcrumb a:hover {
-            color: #ea3e44;
-        }
-
-        .aula-conteudo h1 {
-            font-size: 28px;
-            margin-bottom: 20px;
-        }
-
-        .aula-texto {
-            color: #333;
+            color: var(--texto);
             font-size: 17px;
-            line-height: 1.7;
-        }
-
-        .aula-texto p {
-            color: #333;
-            margin-bottom: 14px;
-        }
-
-        .aula-texto img {
-            max-width: 100%;
-            border-radius: 8px;
-            margin: 10px 0;
-        }
-
-        .aula-acoes {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            margin-top: 32px;
-            padding-top: 20px;
-            border-top: 1px solid #eee;
-        }
-
-        /* ===================== BOTÕES DE CURSO ===================== */
-        .btn-curso {
-            display: inline-block;
-            text-align: center;
-            padding: 12px 20px;
-            background-color: #193e8f;
-            color: #eee;
-            font-weight: bold;
-            font-size: 15px;
+            line-height: 1.35;
             text-decoration: none;
-            border: none;
-            border-radius: 25px;
-            cursor: pointer;
-            transition: background-color 0.4s ease;
+            transition: background-color 0.2s;
         }
 
-        .btn-curso:hover {
-            background-color: #ea3e44;
+        .aulas a:hover { background-color: #dfe5f2; }
+        .aulas a:focus-visible { outline-offset: -3px; }
+        .aulas .travada { color: var(--texto-2); }
+        .marca { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background-color: #fff; color: var(--azul); font-size: 16px; font-weight: 700; }
+        .marca svg { width: 18px; height: 18px; stroke-width: 2.8; }
+        .feita .marca { background-color: var(--verde); color: #fff; }
+        .travada .marca { background-color: #dfe3ec; color: var(--texto-2); }
+        .aulas .ativa a { background-color: #fff; color: var(--azul); font-weight: 700; }
+        .ativa:not(.feita) .marca { background-color: var(--vermelho); color: #fff; }
+
+        @media (max-width: 1100px) {
+            .corpo { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 28px 32px 64px; }
+            .capa { padding-inline: 32px; }
+            .lista-aulas { position: static; order: -1; }
+            .lista-aulas h2 { display: none; }
+
+            .btn-lista { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 14px 22px; border: none; border-radius: var(--raio-m); background-color: #fff; color: var(--azul); font-weight: 700; cursor: pointer; }
+            .btn-lista svg { width: 24px; height: 24px; transition: transform 0.4s var(--suave); }
+            .btn-lista[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+            /* Abre e fecha deslizando */
+            .aulas-caixa { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 0.4s var(--suave), visibility 0.4s; }
+            .aberta .aulas-caixa { grid-template-rows: 1fr; visibility: visible; }
+            .aulas { min-height: 0; max-height: none; overflow: hidden; }
+            .aberta .aulas { padding-top: 10px; }
         }
 
-        .btn-curso.secundario {
-            background-color: #c0c0c0;
-            color: #193e8f;
+        @media (max-width: 900px) {
+            .topo-logo { padding: 16px 20px; }
+            .capa { padding: 26px 20px 30px; }
+            .corpo { padding: 18px 12px 40px; }
+            .folha { padding: 32px 26px; }
         }
 
-        .btn-curso.secundario:hover {
-            background-color: #a9a9a9;
-        }
-
-        /* ===================== RESPONSIVO ===================== */
-        @media (max-width: 768px) {
-            nav {
-                padding: 12px 20px;
-            }
-
-            nav.scrolled {
-                max-width: calc(100% - 24px);
-                border-radius: 24px;
-            }
-
-            .logo img,
-            nav.scrolled .logo img { width: 100px; }
-
-            .aula-layout {
-                grid-template-columns: 1fr;
-            }
-
-            .aula-menu {
-                position: static;
-            }
+        @media (max-width: 640px) {
+            .folha { padding: 28px 20px; border-radius: 22px; }
+            .aula-texto { font-size: 19px; }
+            .aula-texto h2 { font-size: 27px; }
+            .aula-texto h3 { font-size: 24px; }
+            .acoes { flex-direction: column-reverse; }
+            .acoes form { margin: 0; }
+            .acoes .btn { width: 100%; }
         }
     </style>
 </head>
-<body class="no-select">
+<body class="app compacto no-select" data-bloqueios>
 
-    <nav>
-        <div class="logo">
-            <a href="dashboard.php"><img src="img/logo.png" alt="Logo do Telecentro"></a>
-        </div>
-        <div class="elem">
-            <ul>
-                <a href="dashboard.php"><li>MEU PAINEL</li></a>
-                <?php if (!empty($_SESSION['adm']) && (int)$_SESSION['adm'] === 1): ?>
-                    <li class="dropdown">
-                        <span class="dropdown-toggle">ADMIN <span class="seta">&#9662;</span></span>
-                        <ul class="dropdown-menu">
-                            <li><a href="admin.php">Painel Admin</a></li>
-                            <li><a href="admin_cursos.php">Conteúdo dos Cursos</a></li>
-                        </ul>
-                    </li>
+    <?php $pagina = ''; include 'menu.php'; ?>
+
+    <?php
+        /* Só para exibição: ícones da lista */
+        $aulas_ok = aulas_concluidas_todas($CURSOS, $curso_id, $progresso);
+        $tem_quiz = curso_tem_quiz($CURSOS, $curso_id);
+
+        $ICONE_OK      = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 8"/></svg>';
+        $ICONE_CADEADO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8.5a3 3 0 0 1 6 0V11"/></svg>';
+        $SETA          = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+        $SETA_VOLTA    = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+    ?>
+
+    <main>
+        <header class="capa no-azul">
+            <div class="capa-dentro">
+                <a class="voltar" href="dashboard.php"><?= $SETA_VOLTA ?> Voltar ao painel</a>
+                <?php if ($sem_aulas): ?>
+                    <p class="posicao"><?= htmlspecialchars($curso['nome']) ?></p>
+                    <h1>As aulas deste módulo ainda não foram publicadas</h1>
+                <?php else: ?>
+                    <p class="posicao entra">
+                        <span><?= htmlspecialchars($curso['nome']) ?>, aula <?= $aula_num ?> de <?= $total ?></span>
+                        <?php if ($aula_concluida): ?><span class="etiqueta">Concluída</span><?php endif; ?>
+                    </p>
+                    <h1 class="entra" style="--i: 1"><?= htmlspecialchars($aula['titulo']) ?></h1>
+                    <div class="partes" aria-hidden="true">
+                        <?php for ($n = 1; $n <= $total; $n++): ?>
+                            <i style="--i: <?= $n ?>" class="<?= $n === $aula_num ? 'atual' : (isset($feitas[$n]) ? 'feita' : '') ?>"></i>
+                        <?php endfor; ?>
+                    </div>
                 <?php endif; ?>
-                <a href="index.php"><li>INÍCIO</li></a>
-            </ul>
-        </div>
-        <a class="b_login" href="logout.php">Sair</a>
-    </nav>
+            </div>
+        </header>
 
-    <main class="aula-layout">
+        <?php if (!$sem_aulas): ?>
+        <div class="leitura" aria-hidden="true"><i id="leitura"></i></div>
+        <?php endif; ?>
 
-        <!-- Lista de aulas do curso -->
-        <aside class="aula-menu" aria-label="Aulas do curso">
-            <h2><?= htmlspecialchars($curso['nome']) ?></h2>
-            <ol>
-                <?php foreach ($curso['aulas'] as $i => $a):
-                    $num = $i + 1;
-                    $classe = $num === $aula_num ? 'ativa' : '';
-                    $ok = isset($feitas[$num]);
-                ?>
-                    <li class="<?= $classe ?>">
-                        <a href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $num ?>">
-                            <span class="marcador <?= $ok ? 'ok' : '' ?>" aria-hidden="true"></span>
-                            <?= $num ?>. <?= htmlspecialchars($a['titulo']) ?>
-                        </a>
-                    </li>
-                <?php endforeach; ?>
-            </ol>
-        </aside>
+        <div class="corpo">
+            <article class="folha entra" style="--i: 2">
+                <?php if ($sem_aulas): ?>
+                    <div class="aula-texto"><p>Volte em breve para começar.</p></div>
+                <?php else: ?>
+                    <div class="aula-texto">
+                        <?php if ($aula['midia_tipo'] === 'imagem' && $aula['midia_arquivo']): ?>
+                            <img src="<?= htmlspecialchars($aula['midia_arquivo']) ?>" alt="">
+                        <?php elseif ($aula['midia_tipo'] === 'video' && $aula['midia_arquivo']): ?>
+                            <video controls>
+                                <source src="<?= htmlspecialchars($aula['midia_arquivo']) ?>">
+                            </video>
+                        <?php endif; ?>
+                        <?= $aula['conteudo'] // HTML sanitizado, vindo do painel admin (admin_cursos.php) ?>
+                    </div>
 
-        <!-- Conteúdo da aula -->
-        <article class="aula-conteudo">
-            <p class="aula-breadcrumb">
-                <a href="dashboard.php">Painel</a> &rsaquo; <?= htmlspecialchars($curso['nome']) ?>
-            </p>
+                    <div class="acoes">
+                        <?php if ($aula_num > 1): ?>
+                            <a class="btn claro voltando"
+                               href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $aula_num - 1 ?>"><?= $SETA_VOLTA ?> Aula anterior</a>
+                        <?php endif; ?>
 
-            <?php if ($sem_aulas): ?>
-                <h1>Nenhuma aula encontrada para este módulo</h1>
-                <div class="aula-texto">
-                    <p>Ainda não há aulas cadastradas neste módulo. Volte em breve.</p>
-                </div>
-                <div class="aula-acoes">
-                    <span></span>
-                    <a class="btn-curso" href="dashboard.php">Voltar ao painel</a>
-                </div>
-            <?php else: ?>
-                <h1> <?= $aula_num ?>. <?= htmlspecialchars($aula['titulo']) ?></h1>
+                        <!-- Concluir e ir para a próxima -->
+                        <form method="POST" action="curso.php">
+                            <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
+                            <input type="hidden" name="aula" value="<?= $aula_num ?>">
+                            <button type="submit" name="concluir" class="btn">
+                                <?php if ($aula_num < $total): ?>
+                                    <?= $aula_concluida ? 'Próxima aula' : 'Concluir e continuar' ?>
+                                <?php elseif ($tem_quiz): ?>
+                                    <?= $aula_concluida ? 'Ir para o quiz' : 'Concluir e ir para o quiz' ?>
+                                <?php else: ?>
+                                    <?= $aula_concluida ? 'Voltar ao painel' : 'Concluir módulo' ?>
+                                <?php endif; ?>
+                                <?= $SETA ?>
+                            </button>
+                        </form>
+                    </div>
+                <?php endif; ?>
+            </article>
 
-                <div class="aula-texto">
-                    <?php if ($aula['midia_tipo'] === 'imagem' && $aula['midia_arquivo']): ?>
-                        <img src="<?= htmlspecialchars($aula['midia_arquivo']) ?>" alt=""
-                             style="max-width:100%;border-radius:10px;margin-bottom:16px;">
-                    <?php elseif ($aula['midia_tipo'] === 'video' && $aula['midia_arquivo']): ?>
-                        <video controls style="max-width:100%;border-radius:10px;margin-bottom:16px;">
-                            <source src="<?= htmlspecialchars($aula['midia_arquivo']) ?>">
-                        </video>
-                    <?php endif; ?>
-                    <?= $aula['conteudo'] // HTML sanitizado, vindo do painel admin (admin_cursos.php) ?>
-                </div>
-
-                <div class="aula-acoes">
-                    <!-- Anterior -->
-                    <?php if ($aula_num > 1): ?>
-                        <a class="btn-curso secundario"
-                           href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $aula_num - 1 ?>">
-                            &larr; Aula anterior
-                        </a>
-                    <?php else: ?>
-                        <span></span>
-                    <?php endif; ?>
-
-                    <!-- Concluir e ir para a próxima -->
-                    <form method="POST" action="curso.php">
-                        <input type="hidden" name="curso" value="<?= htmlspecialchars($curso_id) ?>">
-                        <input type="hidden" name="aula" value="<?= $aula_num ?>">
-                        <button type="submit" name="concluir" class="btn-curso">
-                            <?php if ($aula_num < $total): ?>
-                                <?= $aula_concluida ? 'Próxima aula →' : 'Concluir e continuar →' ?>
-                            <?php elseif (curso_tem_quiz($CURSOS, $curso_id)): ?>
-                                Ir para o quiz →
+            <?php if (!$sem_aulas): ?>
+            <aside class="lista-aulas" id="listaCaixa" aria-label="Aulas do módulo">
+                <h2>Aulas do módulo</h2>
+                <button type="button" class="btn-lista" id="btnLista" aria-expanded="false" aria-controls="listaAulas">
+                    <span>Ver todas as aulas</span>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                </button>
+                <div class="aulas-caixa">
+                <ol class="aulas" id="listaAulas">
+                    <?php foreach ($curso['aulas'] as $i => $a):
+                        $num = $i + 1;
+                        $ok  = isset($feitas[$num]);
+                        $ativa = $num === $aula_num;
+                    ?>
+                        <li class="<?= $ativa ? 'ativa' : '' ?> <?= $ok ? 'feita' : '' ?>">
+                            <a href="curso.php?curso=<?= urlencode($curso_id) ?>&amp;aula=<?= $num ?>" <?= $ativa ? 'aria-current="page"' : '' ?>>
+                                <span class="marca" aria-hidden="true"><?= $ok ? $ICONE_OK : $num ?></span>
+                                <span><?= htmlspecialchars($a['titulo']) ?><?php if ($ok): ?><span class="so-leitor"> (concluída)</span><?php endif; ?></span>
+                            </a>
+                        </li>
+                    <?php endforeach; ?>
+                    <?php if ($tem_quiz): ?>
+                        <li>
+                            <?php if ($aulas_ok): ?>
+                                <a href="quiz.php?curso=<?= urlencode($curso_id) ?>"><span class="marca" aria-hidden="true">?</span><span>Quiz do módulo</span></a>
                             <?php else: ?>
-                                <?= $aula_concluida ? 'Voltar ao painel' : 'Concluir curso' ?>
+                                <span class="travada"><span class="marca"><?= $ICONE_CADEADO ?></span><span>Quiz, liberado ao terminar as aulas</span></span>
                             <?php endif; ?>
-                        </button>
-                    </form>
+                        </li>
+                    <?php endif; ?>
+                </ol>
                 </div>
+            </aside>
             <?php endif; ?>
-        </article>
-
+        </div>
     </main>
 
+    <script src="js/app.js?v=<?= filemtime(__DIR__ . '/js/app.js') ?>"></script>
     <script>
-        // Bloqueios (menu de contexto e F12)
-        document.addEventListener('contextmenu', function (e) {
-            e.preventDefault();
-        });
-        document.addEventListener('keydown', function (e) {
-            if (e.keyCode === 123) { // F12
-                e.preventDefault();
-            }
-        });
+        const listaAulas = document.getElementById('listaAulas');
+        if (listaAulas) {
+            // ===== Lista de aulas: mostra a aula aberta e abre/fecha em telas menores =====
+            const ativa = listaAulas.querySelector('.ativa');
+            if (ativa) listaAulas.scrollTop = ativa.offsetTop - listaAulas.offsetTop - listaAulas.clientHeight / 2;
 
-        // ===== Efeito de encolher/opacar a navbar ao rolar =====
-        const navbar = document.querySelector("nav");
-        function handleNavScroll() {
-            if (window.scrollY > 40) {
-                navbar.classList.add("scrolled");
-            } else {
-                navbar.classList.remove("scrolled");
-            }
+            const btnLista = document.getElementById('btnLista');
+            btnLista.addEventListener('click', function () {
+                const abriu = document.getElementById('listaCaixa').classList.toggle('aberta');
+                btnLista.setAttribute('aria-expanded', abriu);
+                btnLista.firstElementChild.textContent = abriu ? 'Esconder aulas' : 'Ver todas as aulas';
+            });
+
+            // ===== Barra de leitura =====
+            const barra = document.getElementById('leitura');
+            const texto = document.querySelector('.folha');
+            const medir = function () {
+                const r = texto.getBoundingClientRect();
+                const lido = (innerHeight - r.top) / r.height;
+                barra.style.transform = 'scaleX(' + (scrollY < 10 ? 0 : Math.min(1, Math.max(0, lido))) + ')';
+            };
+            addEventListener('scroll', medir, { passive: true });
+            addEventListener('resize', medir);
+            medir();
         }
-        window.addEventListener("scroll", handleNavScroll);
-        handleNavScroll();
-
-        // ===== Dropdown ADMIN (clique para abrir/fechar) =====
-        document.querySelectorAll('.dropdown').forEach(function (dd) {
-            const toggle = dd.querySelector('.dropdown-toggle');
-            toggle.addEventListener('click', function (e) {
-                e.stopPropagation();
-                document.querySelectorAll('.dropdown.aberto').forEach(function (outro) {
-                    if (outro !== dd) outro.classList.remove('aberto');
-                });
-                dd.classList.toggle('aberto');
-            });
-        });
-        document.addEventListener('click', function () {
-            document.querySelectorAll('.dropdown.aberto').forEach(function (dd) {
-                dd.classList.remove('aberto');
-            });
-        });
     </script>
 </body>
 </html>
